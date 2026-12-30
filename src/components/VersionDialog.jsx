@@ -104,6 +104,12 @@ export default function VersionDialog({ open, onOpenChange, app, user, onCreated
       const fileError = validateBuildFile(file, platform);
       if (fileError) return setError(fileError);
     }
+    if (file && platform === "android" && distType === "apk" && !file.name.toLowerCase().endsWith(".apk")) {
+      return setError("El método APK directo requiere un archivo .apk, no un .aab.");
+    }
+    if (file && platform === "android" && distType === "aab" && !file.name.toLowerCase().endsWith(".aab")) {
+      return setError("El método AAB requiere un archivo .aab.");
+    }
     if (platform === "android" && distType === "apk" && file && !apkMetadata) {
       return setError("El APK debe superar la verificación de su manifiesto antes de subirse.");
     }
@@ -141,13 +147,15 @@ export default function VersionDialog({ open, onOpenChange, app, user, onCreated
         file_uri,
         file_name,
         file_size,
-        package_name: apkMetadata?.packageName || "",
-        apk_version_name: apkMetadata?.versionName || "",
-        apk_version_code: apkMetadata?.versionCode ?? null,
-        min_sdk_version: apkMetadata?.minSdkVersion ?? null,
-        target_sdk_version: apkMetadata?.targetSdkVersion ?? null,
-        apk_manifest_valid: Boolean(apkMetadata),
-        apk_installable: Boolean(apkMetadata && platform === "android" && distType === "apk"),
+        ...(apkMetadata ? {
+          package_name: apkMetadata.packageName,
+          apk_version_name: apkMetadata.versionName || "",
+          apk_version_code: apkMetadata.versionCode ?? undefined,
+          min_sdk_version: apkMetadata.minSdkVersion ?? undefined,
+          target_sdk_version: apkMetadata.targetSdkVersion ?? undefined,
+          apk_manifest_valid: true,
+          apk_installable: platform === "android" && distType === "apk",
+        } : {}),
         distribution_url: distributionUrl.trim(),
         install_instructions: instructions.trim(),
         release_notes: notes.trim(),
