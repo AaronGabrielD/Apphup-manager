@@ -36,7 +36,7 @@ npm test
 npm run build
 ```
 
-El workflow de GitHub Actions ejecuta las mismas validaciones al hacer push a `main` o `develop`, y al abrir pull requests hacia `main`.
+El workflow de GitHub Actions ejecuta las mismas validaciones al hacer push a `main`, `develop` o `feature/**`, y al abrir pull requests hacia `main` o `develop`.
 
 ## Estrategia de ramas
 
