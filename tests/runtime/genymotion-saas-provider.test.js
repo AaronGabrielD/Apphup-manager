@@ -26,10 +26,6 @@ function fakeClient() {
       calls.push(["stop", uuid]);
       return { uuid, state: "STOPPING" };
     },
-    saveInstance: async (uuid, args) => {
-      calls.push(["save", uuid, args]);
-      return { instanceUuid: uuid, saved: true, requiresRecipeRefresh: true };
-    },
   };
 }
 
@@ -95,29 +91,48 @@ test("delegates install and launch only to explicitly configured bridges", async
   assert.deepEqual(bridgeCalls[0][1], { providerSessionId: INSTANCE_UUID, file: "apk-handle" });
 });
 
-test("saves and restores through Genymotion custom recipes", async () => {
-  const client = fakeClient();
+test("does not advertise snapshot capability without the external CLI adapter", () => {
   const provider = createGenymotionSaasProvider({
-    client,
-    providerTimeouts: { global: 300, inactivity: 300 },
+    client: fakeClient(),
+    providerTimeouts: { global: 300 },
   });
-
-  const saved = await provider.saveSessionState(INSTANCE_UUID, {
-    action: "SAVE_AS",
-    newRecipeName: "AppHub backup recipe",
-    newOsImageName: "AppHub backup image",
-  });
-  const restored = await provider.restoreSessionState({
-    recipeUuid: RECIPE_UUID,
-    sessionId: "restore-123",
-  });
-
-  assert.equal(saved.saved, true);
-  assert.equal(restored.providerSessionId, INSTANCE_UUID);
-  assert.equal(client.calls.some((call) => call[0] === "save"), true);
-  assert.equal(client.calls.some((call) => call[0] === "start"), true);
+  assert.equal("saveSessionState" in provider, false);
 });
 
+test("delegates save only through the injected verified CLI adapter", async () => {
+  const snapshots = [];
+  const provider = createGenymotionSaasProvider({
+    client: fakeClient(),
+    providerTimeouts: { global: 300 },
+    snapshotAdapter: {
+      saveSessionState: async (input) => {
+        snapshots.push(input);
+        return { saved: true, recipeUuid: RECIPE_UUID, instanceStopped: true };
+      },
+    },
+  });
+  const result = await provider.saveSessionState(INSTANCE_UUID, {
+    newRecipeName: "AppHub backup", newOsImageName: "AppHub image",
+  });
+  assert.equal(result.recipeUuid, RECIPE_UUID);
+  assert.deepEqual(snapshots[0], {
+    providerSessionId: INSTANCE_UUID,
+    newRecipeName: "AppHub backup",
+    newOsImageName: "AppHub image",
+  });
+});
+
+test("restores a verified recipe by starting a fresh disposable instance", async () => {
+  const client = fakeClient();
+  const provider = createGenymotionSaasProvider({
+    client, providerTimeouts: { global: 300 },
+  });
+  const restored = await provider.restoreSessionState({
+    recipeUuid: RECIPE_UUID, sessionId: "restore-123",
+  });
+  assert.equal(restored.providerSessionId, INSTANCE_UUID);
+  assert.equal(client.calls.some((call) => call[0] === "start"), true);
+});
 test("stops a remote session through the disposable instance endpoint", async () => {
   const client = fakeClient();
   const provider = createGenymotionSaasProvider({
