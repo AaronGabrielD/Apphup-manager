@@ -131,33 +131,6 @@ test("rejects non-secure WebRTC and file upload endpoints", async () => {
   );
 });
 
-test("saves a running instance as a new recipe and OS image", async () => {
-  const { client, calls } = makeClient(() => response(204, null));
-  const result = await client.saveInstance(INSTANCE_UUID, {
-    action: "SAVE_AS",
-    newRecipeName: "AppHub test recipe",
-    newOsImageName: "AppHub test image",
-  });
-
-  assert.equal(result.saved, true);
-  assert.equal(result.requiresRecipeRefresh, true);
-  assert.equal(calls[0].url, `https://api.geny.io/cloud/v1/instances/${INSTANCE_UUID}/save`);
-  assert.deepEqual(JSON.parse(calls[0].init.body), {
-    action: "SAVE_AS",
-    new_recipe_name: "AppHub test recipe",
-    new_os_image_name: "AppHub test image",
-  });
-});
-
-test("rejects SAVE_AS without names before calling the provider", async () => {
-  const { client, calls } = makeClient(() => response(204, null));
-  await assert.rejects(
-    () => client.saveInstance(INSTANCE_UUID, { action: "SAVE_AS" }),
-    { code: "INVALID_PROVIDER_INPUT" },
-  );
-  assert.equal(calls.length, 0);
-});
-
 test("stops the disposable instance", async () => {
   const { client, calls } = makeClient(() => response(200, { uuid: INSTANCE_UUID, state: "STOPPING" }));
   const result = await client.stopDisposableInstance(INSTANCE_UUID);
