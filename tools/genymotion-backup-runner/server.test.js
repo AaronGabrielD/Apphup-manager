@@ -77,18 +77,25 @@ test("rejects shell injection attempts and never calls the executor", async () =
 
 test("serializes concurrent device snapshots", async () => {
   let release;
+  let markEntered;
   let calls = 0;
   const blocked = new Promise((resolve) => { release = resolve; });
+  const entered = new Promise((resolve) => { markEntered = resolve; });
   await withServer({
     token: TOKEN,
-    execute: async () => { calls += 1; await blocked; return { exitCode: 0, stdout: JSON.stringify({
-      instance_uuid: BODY.instanceUuid, recipe_name: BODY.recipeName, osimage_name: BODY.osImageName, exit_code: 0,
-    }) }; },
+    execute: async () => {
+      calls += 1;
+      markEntered();
+      await blocked;
+      return { exitCode: 0, stdout: JSON.stringify({
+        instance_uuid: BODY.instanceUuid, recipe_name: BODY.recipeName, osimage_name: BODY.osImageName, exit_code: 0,
+      }) };
+    },
   }, async (baseUrl) => {
     const first = fetch(baseUrl + "/v1/instances/saveas", {
       method: "POST", headers: { authorization: "Bearer " + TOKEN, "content-type": "application/json" }, body: JSON.stringify(BODY),
     });
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    await entered;
     const second = await fetch(baseUrl + "/v1/instances/saveas", {
       method: "POST", headers: { authorization: "Bearer " + TOKEN, "content-type": "application/json" }, body: JSON.stringify(BODY),
     });
