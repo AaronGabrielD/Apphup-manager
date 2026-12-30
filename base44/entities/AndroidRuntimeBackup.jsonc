@@ -49,6 +49,29 @@
     "last_verified_at": {
       "type": "string",
       "format": "date-time"
+    },
+    "owner_id": {
+      "type": "string",
+      "description": "Propietario lógico; solo lo modifica el servidor."
+    },
+    "backup_kind": {
+      "type": "string",
+      "enum": [
+        "provider_recipe",
+        "application_export"
+      ]
+    },
+    "backup_file_uri": {
+      "type": "string",
+      "description": "Referencia privada de exportación de la aplicación."
+    },
+    "backup_sha256": {
+      "type": "string",
+      "description": "SHA-256 del archivo exportado."
+    },
+    "backup_size_bytes": {
+      "type": "number",
+      "description": "Tamaño en bytes del respaldo exportado."
     }
   },
   "required": [
@@ -56,13 +79,15 @@
     "version_id",
     "session_id",
     "provider",
-    "status"
+    "status",
+    "owner_id",
+    "backup_kind"
   ],
   "rls": {
     "read": {
       "$or": [
         {
-          "created_by_id": "{{user.id}}"
+          "data.owner_id": "{{user.id}"
         },
         {
           "user_condition": {
@@ -72,31 +97,19 @@
       ]
     },
     "create": {
-      "created_by_id": "{{user.id}}"
+      "user_condition": {
+        "role": "admin"
+      }
     },
     "update": {
-      "$or": [
-        {
-          "created_by_id": "{{user.id}}"
-        },
-        {
-          "user_condition": {
-            "role": "admin"
-          }
-        }
-      ]
+      "user_condition": {
+        "role": "admin"
+      }
     },
     "delete": {
-      "$or": [
-        {
-          "created_by_id": "{{user.id}}"
-        },
-        {
-          "user_condition": {
-            "role": "admin"
-          }
-        }
-      ]
+      "user_condition": {
+        "role": "admin"
+      }
     }
   }
 }
