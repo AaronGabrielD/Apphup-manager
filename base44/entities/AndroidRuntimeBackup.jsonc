@@ -1,0 +1,102 @@
+{
+  "name": "AndroidRuntimeBackup",
+  "type": "object",
+  "properties": {
+    "application_id": {
+      "type": "string"
+    },
+    "version_id": {
+      "type": "string"
+    },
+    "session_id": {
+      "type": "string"
+    },
+    "provider": {
+      "type": "string",
+      "enum": [
+        "genymotion-saas"
+      ]
+    },
+    "recipe_uuid": {
+      "type": "string"
+    },
+    "recipe_name": {
+      "type": "string"
+    },
+    "os_image_name": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "saving",
+        "pending",
+        "ready",
+        "failed"
+      ],
+      "default": "saving"
+    },
+    "failure_code": {
+      "type": "string"
+    },
+    "source_package_name": {
+      "type": "string"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "last_verified_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "application_id",
+    "version_id",
+    "session_id",
+    "provider",
+    "status"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "created_by_id": "{{user.id}}"
+    },
+    "update": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}
