@@ -134,6 +134,11 @@ test("records the device as stopped when saveas stops it but recipe verification
     },
     sessionStore: {
       get: async (id) => broken.sessions.get(id),
+      create: async (record) => {
+        const created = { id: "s2", ...record };
+        broken.sessions.set(created.id, created);
+        return created;
+      },
       update: async (id, patch) => {
         const next = { ...broken.sessions.get(id), ...patch };
         broken.sessions.set(id, next);
@@ -170,6 +175,11 @@ test("keeps a ready snapshot if the separate session status update fails", async
     },
     sessionStore: {
       get: async (id) => state.sessions.get(id),
+      create: async (record) => {
+        const created = { id: "s2", ...record };
+        state.sessions.set(created.id, created);
+        return created;
+      },
       update: async () => { throw new Error("session store unavailable"); },
     },
     createId: () => "ready-backup",
