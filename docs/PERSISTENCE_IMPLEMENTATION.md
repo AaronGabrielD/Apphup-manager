@@ -16,8 +16,8 @@ Android protege el directorio privado de cada aplicación. AppHub no debe supone
 | Modelo `AndroidRuntimeBackup` | Implementado: propietario, aplicación, versión, sesión, tipo, receta, archivo, hash, tamaño y estado. | No aplicado a la app Base44 desplegada. |
 | RLS de respaldos/sesiones | Lectura por `owner_id`; escrituras solo con rol admin/servicio. | Requiere validación en el runtime Base44 de destino. |
 | `backup-lifecycle.js` | Implementado: saving/ready/failed, SHA-256, tamaño, referencia de receta, checks de propietario/aplicación/paquete. | Pruebas escritas; CI todavía sin resultado final. |
-| `runtime-persistence-service.js` | Implementado con stores/provider inyectables; no marca sesión detenida hasta confirmar el proveedor. | No conectado a un store de producción. |
-| Adaptador `gmsaas` | Implementado: argv sin shell, timeout, verificación de UUID/receta/imagen y búsqueda de receta única por API. | No probado con cuenta Genymotion real. |
+| `runtime-persistence-service.js` | Implementado: guardado y restauración crean/actualizan registros; el restore crea una sesión nueva, vincula el UUID de instancia y deja `provisioning`; intenta detener VM huérfana si falla la escritura. | No conectado a una acción de producción. |
+| Adaptador `gmsaas` | Implementado: argv sin shell, timeout, verificación de UUID/receta/imagen y búsqueda de receta única por API. | No probado con cuenta Genymotion real. |\n| Bridge REST + runner HTTPS | Implementado en `genymotion-persistence-bridge.server.js`; conecta cliente Genymotion, runner y adaptador de snapshots. | Requiere los tres secretos del entorno servidor y runner levantado. |\n| Stores Base44 | Implementado: `base44-runtime-stores.server.js` y `base44-runtime-persistence.server.js`; consultas y escrituras ligadas a `owner_id`. | Requiere validación en un entorno Base44 no productivo. |
 | Runner local | Implementado bajo `tools/genymotion-backup-runner`; token Bearer, localhost, sin CORS, operación única, payload limitado y sin comandos arbitrarios. | No instalado ni conectado mediante túnel. |
 | Historial en UI | Implementado como consulta autenticada y panel solo lectura para el propietario. | No publicado ni ejecutado en Base44. |
 | Exportación propia de la aplicación | Validación de metadatos (URI privada, tamaño y SHA-256) implementada. | Falta un flujo real de export/import específico de la APK. |
@@ -57,7 +57,7 @@ Servicio de persistencia (server-only)
 5. El servidor busca la receta exacta a través de la API. Cero o más de una coincidencia significa que no se marca como restaurable.
 6. Cuando la receta se verifica, registra UUID/nombre/imagen, marca la copia `ready` y marca la sesión `stopped` porque Genymotion detuvo la instancia.
 7. Si saveas falla, la copia queda `failed`. Si saveas sí detuvo la VM pero la consulta de receta falló, la sesión también se registra como detenida y el respaldo no es restaurable hasta corregirlo.
-8. Para restaurar, se crea una instancia desechable nueva a partir de la receta verificada. El dato de prueba de la APK tiene que comprobarse de nuevo dentro de ese dispositivo.
+8. Para restaurar, la capa de persistencia crea primero un nuevo registro `AndroidRuntimeSession`, inicia una instancia desechable nueva a partir de la receta verificada y guarda su UUID en estado `provisioning`. Si la escritura del UUID falla, intenta detener la VM para no dejar una instancia huérfana. El dato de prueba de la APK tiene que comprobarse de nuevo dentro de ese dispositivo.
 
 ## Runner local
 
