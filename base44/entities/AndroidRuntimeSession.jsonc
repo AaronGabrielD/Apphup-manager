@@ -1,0 +1,119 @@
+{
+  "name": "AndroidRuntimeSession",
+  "type": "object",
+  "properties": {
+    "application_id": {
+      "type": "string"
+    },
+    "version_id": {
+      "type": "string"
+    },
+    "version_number": {
+      "type": "string"
+    },
+    "package_name": {
+      "type": "string"
+    },
+    "provider": {
+      "type": "string",
+      "enum": [
+        "genymotion-saas"
+      ]
+    },
+    "provider_session_id": {
+      "type": "string",
+      "description": "Identificador de instancia Genymotion; nunca guardar tokens de acceso aquí."
+    },
+    "provider_recipe_uuid": {
+      "type": "string"
+    },
+    "state": {
+      "type": "string",
+      "enum": [
+        "queued",
+        "provisioning",
+        "installing",
+        "starting",
+        "running",
+        "stopping",
+        "stopped",
+        "failed",
+        "expired"
+      ],
+      "default": "queued"
+    },
+    "reserved_minutes": {
+      "type": "number",
+      "description": "Minutos reservados por política de coste antes de crear la instancia."
+    },
+    "estimated_cost_cents": {
+      "type": "number"
+    },
+    "failure_code": {
+      "type": "string"
+    },
+    "started_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "ended_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "last_provider_state": {
+      "type": "string"
+    },
+    "saved_backup_id": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "application_id",
+    "version_id",
+    "provider",
+    "state",
+    "reserved_minutes",
+    "estimated_cost_cents"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "created_by_id": "{{user.id}}"
+    },
+    "update": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}
