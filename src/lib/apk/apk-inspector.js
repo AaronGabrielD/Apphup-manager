@@ -163,7 +163,9 @@ function extractManifest(bytes, entry) {
     if (entry.compressionMethod === 0) {
       manifest = compressed.slice();
     } else if (entry.compressionMethod === 8) {
-      manifest = inflateSync(compressed);
+      // The ZIP directory declares the uncompressed size. Supplying a fixed
+      // output buffer bounds memory even if a hostile APK is a DEFLATE bomb.
+      manifest = inflateSync(compressed, { out: new Uint8Array(entry.uncompressedSize) });
     } else {
       invalid("APK_UNSUPPORTED_COMPRESSION", "El APK usa un método de compresión no compatible.");
     }
