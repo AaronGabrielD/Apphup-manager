@@ -9,7 +9,9 @@
     "lint": "eslint . --quiet",
     "lint:fix": "eslint . --fix",
     "preview": "vite preview",
-    "test": "node --test"
+    "test": "node --test",
+    "runner:genymotion": "npm --prefix tools/genymotion-backup-runner start",
+    "runner:test": "npm --prefix tools/genymotion-backup-runner test"
   },
   "dependencies": {
     "@base44/sdk": "^0.8.75",
