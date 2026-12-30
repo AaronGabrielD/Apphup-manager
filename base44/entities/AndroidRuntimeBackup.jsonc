@@ -87,7 +87,7 @@
     "read": {
       "$or": [
         {
-          "data.owner_id": "{{user.id}"
+          "data.owner_id": "{{user.id}}"
         },
         {
           "user_condition": {
