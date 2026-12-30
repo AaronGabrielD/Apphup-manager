@@ -106,8 +106,8 @@ Ventajas:
 
 Límites:
 - El API REST crea instancias desechables. Al detenerlas se destruyen y las modificaciones se pierden salvo que se guarden mediante el flujo de recetas.
-- La documentación pública describe el guardado mediante el CLI `gmsaas`, no como una operación REST equivalente en el flujo inspeccionado. Un servicio backend/worker que ejecute el CLI puede ser necesario para el guardado automático; esto debe confirmarse en la prueba técnica.
-- El precio Pay-As-You-Go publicado es US$0,06 por minuto de dispositivo activo; requiere método de pago. No es una opción de uso gratuito continuo.
+- El API SaaS ahora documenta directamente `POST /v1/instances/{uuid}/save`, que exporta los datos de la instancia para hacerlos persistir después de detenerla. `action=SAVE` actualiza una receta personalizada propia; si se parte de una imagen oficial crea una imagen personalizada. `action=SAVE_AS` crea receta e imagen personalizadas nuevas. La operación devuelve 204 al completar, y puede responder 403, 404 o 500. Por tanto, el backend no necesita invocar el CLI solo para guardar; aún debe comprobar la pertenencia/propiedad de la receta y tratar la operación como costosa y de larga duración.
+- El precio Pay-As-You-Go publicado actualmente es US$0,06 por minuto de dispositivo activo y el método predeterminado de pago es tarjeta. Una hora completa activa equivale a US$3,60. No es una opción de uso gratuito continuo. No activar sin aprobación del propietario.
 - La prueba individual publicada ofrece 60 minutos y hasta dos dispositivos simultáneos, mediante solicitud previa.
 - El flujo de guardado es manual en la documentación; el backend necesitaría orquestarlo (por ejemplo, un worker con `gmsaas instances save/saveas`) y validar qué datos de la app se conservan.
 - Para ADB, Genymotion documenta requisitos de Python/pip y Android SDK platform-tools; esto no se ejecuta directamente dentro de un Cloudflare Worker. El método de instalación automatizada debe resolverse con un servicio de control compatible o validarse la carga del widget.
@@ -119,7 +119,7 @@ Un runtime Android autogestionado puede reducir el coste por minuto del proveedo
 
 ## 5. Decisión provisional
 
-**Candidato principal para el primer PoC: Genymotion SaaS + device-web-player.** La documentación confirma API SaaS, instalación de APK, ADB y reproductor WebRTC propio. No se declara seleccionado para producción hasta validar una sesión real y su persistencia. Appetize permanece como alternativa de comparación, pero su Free limita sesión a 3 minutos y no deja claras en la tabla pública las prestaciones de embed/API incluidas. Primero se implementa el contrato neutral y se verifica el flujo real con una prueba técnica:
+**Candidato principal para el primer PoC: Genymotion SaaS + device-web-player.** La documentación confirma API SaaS, endpoint de inicio/detención, URL WebRTC, token de acceso acotado, carga de APK desde el reproductor, e endpoint REST para guardar instancias como recetas. No se declara seleccionado para producción hasta validar una sesión real y su persistencia. Appetize permanece como alternativa de comparación, pero su Free limita sesión a 3 minutos y no deja claras en la tabla pública las prestaciones de embed/API incluidas. Primero se implementa el contrato neutral y se verifica el flujo real con una prueba técnica:
 
 | Criterio | Prueba necesaria |
 |---|---|
@@ -189,11 +189,11 @@ Las URLs temporales de streaming, ADB, subida y descarga se tratarán como secre
 
 ### Fase 5 — persistencia
 - Crear un dato de prueba en la aplicación Android.
-- Guardar una copia válida.
-- Terminar el dispositivo.
-- Crear/reiniciar otro dispositivo y restaurar la copia.
-- Abrir la app y verificar el dato restaurado.
-- Documentar límites, errores y coste de este proceso.
+- Llamar al endpoint REST `POST /v1/instances/{uuid}/save` con `SAVE_AS` o `SAVE` según propiedad de receta e imagen.
+- Comprobar que la instancia se detiene/guarda y la receta personalizada queda disponible.
+- Iniciar otra instancia desde la receta guardada.
+- Abrir la app y verificar que el dato privado de prueba sigue presente.
+- Documentar límites, errores, tiempo de guardado, coste de dispositivo y retención de imágenes.
 
 Hasta completar estas pruebas no se marcarán las fases 4 o 5 como terminadas.
 
@@ -207,3 +207,21 @@ Hasta completar estas pruebas no se marcarán las fases 4 o 5 como terminadas.
 - El CLI `gmsaas` documenta `instances save` y `instances saveas`; requiere Python y Android SDK platform-tools para el flujo ADB. La necesidad de un runner separado del Worker web se considera un riesgo arquitectónico por resolver.
 
 Estas evidencias hacen de Genymotion SaaS el mejor candidato para el PoC, pero aún no prueban que el servicio de guardado preserve de forma correcta todos los datos privados de una app Android. Esa es una prueba obligatoria de fase 5.
+
+
+## 11. Contratos REST exactos de Genymotion SaaS revisados
+
+Base oficial: https://developer.genymotion.com/saas/
+
+- **Crear instancia desechable:** `POST /v1/recipes/{uuid}/start-disposable`, cuerpo mínimo `{ instance_name, timeouts }`. Devuelve inicialmente estado `CREATING`; el backend debe consultar hasta que la instancia esté lista. El `timeouts.inactivity` reemplaza a `stop_when_inactive` (deprecated).
+- **Obtener estado y endpoints:** `GET /v1/instances/{uuid}`. La respuesta incluye `state`, `adb_url`, `file_upload_url`, `webrtc_url`, `recipe_uuid` y `timeouts`.
+- **Token temporal WebRTC:** `POST /v1/instances/access-token` con `{ instance_uuid }`; devuelve `access_token`. El API token maestro no se entrega al navegador.
+- **Guardar estado:** `POST /v1/instances/{uuid}/save`, cuerpo `{ action: "SAVE" | "SAVE_AS", new_recipe_name?, new_os_image_name? }`. La API describe la operación como exportar los datos de la instancia para que persistan tras detenerla; devuelve 204 al completar.
+- **Detener:** `POST /v1/instances/{uuid}/stop-disposable`; la instancia entra en `STOPPING` y se destruye.
+- **Instalar APK:** la documentación SaaS permite subir .apk por el File Upload widget o por ADB. El widget del Web Player instala automáticamente un APK soltado/seleccionado por el usuario; para instalar desde el APK privado previamente cargado al catálogo se debe usar el flujo seguro de descarga y subida ya sea desde la interfaz o mediante un transporte de servidor que todavía necesita prueba.
+
+Fuentes de referencia para este contrato:
+- API pública: https://developer.genymotion.com/saas/
+- Despliegue APK: https://docs.genymotion.com/usage/saas/deploy_apps/
+- Reproductor WebRTC: https://github.com/Genymobile/genymotion-device-web-player
+- Precios: https://docs.genymotion.com/usage/saas/pricing/
