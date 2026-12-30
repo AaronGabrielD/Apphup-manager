@@ -11,6 +11,7 @@ export function createGenymotionSaasProvider({
   client,
   installer,
   launcher,
+  snapshotAdapter,
   providerTimeouts,
   instanceNamePrefix = "apphub",
 } = {}) {
@@ -100,17 +101,20 @@ export function createGenymotionSaasProvider({
       return client.stopDisposableInstance(providerSessionId);
     },
 
-    async saveSessionState(providerSessionId, target = {}) {
-      return client.saveInstance(providerSessionId, {
-        action: target.action || "SAVE_AS",
-        newRecipeName: target.newRecipeName,
-        newOsImageName: target.newOsImageName,
-      });
-    },
+    ...(snapshotAdapter && typeof snapshotAdapter.saveSessionState === "function"
+      ? {
+          async saveSessionState(providerSessionId, target = {}) {
+            return snapshotAdapter.saveSessionState({
+              providerSessionId,
+              newRecipeName: target.newRecipeName,
+              newOsImageName: target.newOsImageName,
+            });
+          },
+        }
+      : {}),
 
     async restoreSessionState({ recipeUuid, sessionId }) {
-      // Genymotion persists an instance as a new custom recipe. Restoration is
-      // a new disposable instance started from that saved recipe.
+      // Restoration is a new disposable instance started from a verified saved recipe.
       return provider.createSession({ recipeUuid, sessionId });
     },
   };
