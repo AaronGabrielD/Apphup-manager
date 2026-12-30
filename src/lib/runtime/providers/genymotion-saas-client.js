@@ -1,4 +1,4 @@
-const DEFAULT_API_BASE_URL = "https://api.geny.io/cloud/v1";
+const DEFAULT_API_BASE_URL = "https://api.geny.io/cloud";
 const UUID_V4_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export class GenymotionApiError extends Error {
@@ -187,12 +187,42 @@ export function createGenymotionSaasClient({
   return Object.freeze({
     id: "genymotion-saas",
 
+
+    async listRecipes({ source = "all", arch = "arm64", search, page = 1, pageSize = 50 } = {}) {
+      const allowedSources = new Set(["all", "official", "shared"]);
+      if (!allowedSources.has(source)) {
+        const error = new TypeError("Invalid recipe source.");
+        error.code = "INVALID_PROVIDER_INPUT";
+        throw error;
+      }
+      if (arch !== "arm64") {
+        const error = new TypeError("Only ARM64 Android recipes are supported by the current SaaS catalog.");
+        error.code = "UNSUPPORTED_DEVICE_ARCHITECTURE";
+        throw error;
+      }
+      if (!Number.isInteger(page) || page < 1 || !Number.isInteger(pageSize) || pageSize < 1 || pageSize > 100) {
+        const error = new TypeError("Invalid recipe pagination.");
+        error.code = "INVALID_PROVIDER_INPUT";
+        throw error;
+      }
+
+      const query = new URLSearchParams({
+        source,
+        arch,
+        page: String(page),
+        page_size: String(pageSize),
+      });
+      if (search !== undefined) query.set("search", requiredString(search, "search", 128));
+
+      return request(`/v3/recipes/?${query.toString()}`);
+    },
+
     async startDisposableInstance({ recipeUuid, instanceName, timeouts }) {
       const recipe = requiredUuid(recipeUuid, "recipeUuid");
       const name = requiredString(instanceName, "instanceName", 64);
       const safeTimeouts = validateTimeouts(timeouts);
 
-      const result = await request(`/recipes/${recipe}/start-disposable`, {
+      const result = await request(`/v1/recipes/${recipe}/start-disposable`, {
         method: "POST",
         body: {
           instance_name: name,
@@ -214,7 +244,7 @@ export function createGenymotionSaasClient({
 
     async getInstance(instanceUuid) {
       const uuid = requiredUuid(instanceUuid, "instanceUuid");
-      const result = await request(`/instances/${uuid}`);
+      const result = await request(`/v1/instances/${uuid}`);
       if (!result || result.uuid !== uuid) {
         throw new GenymotionApiError(
           "PROVIDER_INVALID_RESPONSE",
@@ -227,7 +257,7 @@ export function createGenymotionSaasClient({
 
     async getInstanceAccessToken(instanceUuid) {
       const uuid = requiredUuid(instanceUuid, "instanceUuid");
-      const result = await request("/instances/access-token", {
+      const result = await request("/v1/instances/access-token", {
         method: "POST",
         body: { instance_uuid: uuid },
       });
@@ -281,7 +311,7 @@ export function createGenymotionSaasClient({
         throw error;
       }
 
-      await request(`/instances/${uuid}/save`, {
+      await request(`/v1/instances/${uuid}/save`, {
         method: "POST",
         body,
         allowNoContent: true,
@@ -299,7 +329,7 @@ export function createGenymotionSaasClient({
 
     async stopDisposableInstance(instanceUuid) {
       const uuid = requiredUuid(instanceUuid, "instanceUuid");
-      return request(`/instances/${uuid}/stop-disposable`, {
+      return request(`/v1/instances/${uuid}/stop-disposable`, {
         method: "POST",
         body: {},
       });
