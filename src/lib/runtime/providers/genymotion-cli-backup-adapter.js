@@ -84,18 +84,33 @@ export function createGenymotionCliBackupAdapter({ execute, listRecipes, timeout
         error.instanceStopped = false;
         throw error;
       }
-      if (payload.recipe_name !== recipeName || payload.osimage_name !== osImageName) {
-        const error = new Error("Genymotion did not confirm the expected saved recipe and OS image.");
+      const returnedInstanceUuid = typeof payload.instance_uuid === "string"
+        ? payload.instance_uuid.trim().toLowerCase()
+        : "";
+      if (
+        returnedInstanceUuid !== instanceUuid.toLowerCase() ||
+        payload.recipe_name !== recipeName ||
+        payload.osimage_name !== osImageName
+      ) {
+        const error = new Error("Genymotion did not confirm the requested instance, recipe and OS image.");
         error.code = "BACKUP_CLI_RESULT_MISMATCH";
         error.instanceStopped = true;
         throw error;
       }
 
-      // saveas stops the instance. CLI JSON reports the names, not the UUID;
-      // resolve the exact new recipe through the SaaS recipe catalogue.
-      const recipePage = await listRecipes({
-        source: "all", arch: "arm64", search: recipeName, page: 1, pageSize: 100,
-      });
+      // saveas has stopped the instance. If the REST lookup fails, preserve
+      // that fact so the session record is not left marked as running.
+      let recipePage;
+      try {
+        recipePage = await listRecipes({
+          source: "all", arch: "arm64", search: recipeName, page: 1, pageSize: 100,
+        });
+      } catch {
+        const error = new Error("The instance was saved, but its recipe could not be verified.");
+        error.code = "BACKUP_RECIPE_LOOKUP_FAILED";
+        error.instanceStopped = true;
+        throw error;
+      }
       const recipes = Array.isArray(recipePage?.results)
         ? recipePage.results
         : Array.isArray(recipePage?.items) ? recipePage.items : [];
