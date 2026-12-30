@@ -190,3 +190,74 @@ test("keeps a ready snapshot if the separate session status update fails", async
   }), { code: "BACKUP_SESSION_SYNC_FAILED" });
   assert.equal(state.backups.get("ready-backup").status, "ready");
 });
+test("marks a new restore session failed when the provider cannot create the VM", async () => {
+  const state = setup();
+  const provider = {
+    id: "genymotion-saas",
+    restoreSessionState: async () => { throw Object.assign(new Error("private provider details"), { code: "PROVIDER_QUOTA" }); },
+  };
+  const service = createRuntimePersistenceService({
+    provider, backupStore: {
+      create: async (record) => { state.backups.set(record.id, record); return record; },
+      get: async (id) => state.backups.get(id) || null,
+      update: async (id, record) => { state.backups.set(id, record); return record; },
+    },
+    sessionStore: {
+      get: async (id) => state.sessions.get(id) || null,
+      create: async (record) => { const created = { id: "s-restore", ...record }; state.sessions.set(created.id, created); return created; },
+      update: async (id, patch) => { const next = { ...state.sessions.get(id), ...patch }; state.sessions.set(id, next); return next; },
+    },
+  });
+  state.backups.set("b1", {
+    id: "b1", owner_id: "u1", application_id: "a1", version_id: "v1",
+    provider: "genymotion-saas", backup_kind: "provider_recipe", status: "ready",
+    source_package_name: "com.example.test", recipe_uuid: RECIPE,
+  });
+  await assert.rejects(() => service.restoreSnapshot({
+    backupId: "b1", ownerId: "u1", applicationId: "a1", packageName: "com.example.test",
+    reservedMinutes: 5, estimatedCostCents: 0,
+  }), { code: "PROVIDER_QUOTA" });
+  assert.equal(state.sessions.get("s-restore").state, "failed");
+  assert.equal(state.sessions.get("s-restore").failure_code, "PROVIDER_QUOTA");
+});
+
+test("stops the new VM if saving the provider session ID fails", async () => {
+  const state = setup();
+  let stopCalled = false;
+  let updateCalls = 0;
+  const service = createRuntimePersistenceService({
+    provider: {
+      id: "genymotion-saas",
+      restoreSessionState: async () => ({ providerSessionId: INSTANCE, providerState: "CREATING" }),
+      stopSession: async (id) => { stopCalled = id === INSTANCE; },
+    },
+    backupStore: {
+      create: async (record) => { state.backups.set(record.id, record); return record; },
+      get: async (id) => state.backups.get(id) || null,
+      update: async (id, record) => { state.backups.set(id, record); return record; },
+    },
+    sessionStore: {
+      get: async (id) => state.sessions.get(id) || null,
+      create: async (record) => { const created = { id: "s-restore", ...record }; state.sessions.set(created.id, created); return created; },
+      update: async (id, patch) => {
+        updateCalls += 1;
+        if (updateCalls === 1) throw new Error("database temporarily unavailable");
+        const next = { ...state.sessions.get(id), ...patch };
+        state.sessions.set(id, next);
+        return next;
+      },
+    },
+  });
+  state.backups.set("b1", {
+    id: "b1", owner_id: "u1", application_id: "a1", version_id: "v1",
+    provider: "genymotion-saas", backup_kind: "provider_recipe", status: "ready",
+    source_package_name: "com.example.test", recipe_uuid: RECIPE,
+  });
+  await assert.rejects(() => service.restoreSnapshot({
+    backupId: "b1", ownerId: "u1", applicationId: "a1", packageName: "com.example.test",
+    reservedMinutes: 5, estimatedCostCents: 0,
+  }), { code: "RESTORE_SESSION_SYNC_FAILED" });
+  assert.equal(stopCalled, true);
+  assert.equal(state.sessions.get("s-restore").state, "failed");
+  assert.equal(state.sessions.get("s-restore").provider_session_id, INSTANCE);
+});
