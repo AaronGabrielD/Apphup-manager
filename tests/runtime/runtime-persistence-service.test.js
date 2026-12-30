@@ -1,0 +1,109 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createRuntimePersistenceService } from "../../src/lib/runtime/persistence/runtime-persistence-service.js";
+
+const RECIPE = "b9cf7b2c-4d11-4777-97c7-29d3b5c68d59";
+const INSTANCE = "62ec330e-47d2-4a6b-939f-122718505329";
+
+function setup({ snapshotEnabled = true } = {}) {
+  const backups = new Map();
+  const sessions = new Map([["s1", {
+    id: "s1", owner_id: "u1", application_id: "a1", version_id: "v1",
+    package_name: "com.example.test", provider: "genymotion-saas",
+    provider_session_id: INSTANCE, state: "running",
+  }]]);
+  const calls = [];
+  const provider = {
+    id: "genymotion-saas",
+    ...(snapshotEnabled ? {
+      saveSessionState: async (instance, target) => {
+        calls.push(["save", instance, target]);
+        return { saved: true, instanceStopped: true, recipeUuid: RECIPE,
+          recipeName: target.newRecipeName, osImageName: target.newOsImageName };
+      },
+    } : {}),
+    restoreSessionState: async (target) => {
+      calls.push(["restore", target]);
+      return { providerSessionId: INSTANCE, providerState: "CREATING" };
+    },
+  };
+  const service = createRuntimePersistenceService({
+    provider,
+    backupStore: {
+      create: async (record) => { backups.set(record.id, record); return record; },
+      get: async (id) => backups.get(id) || null,
+      update: async (id, record) => { backups.set(id, record); return record; },
+    },
+    sessionStore: {
+      get: async (id) => sessions.get(id) || null,
+      update: async (id, patch) => { const next = { ...sessions.get(id), ...patch }; sessions.set(id, next); return next; },
+    },
+    createId: () => "backup-1",
+    now: () => "2026-12-30T00:00:00.000Z",
+  });
+  return { service, backups, sessions, calls };
+}
+
+test("saves a verified recipe snapshot then marks the device stopped", async () => {
+  const { service, backups, sessions, calls } = setup();
+  const backup = await service.saveSessionSnapshot({
+    sessionId: "s1", ownerId: "u1", applicationId: "a1", versionId: "v1",
+    packageName: "com.example.test", recipeName: "AppHub backup", osImageName: "Android image",
+  });
+  assert.equal(backup.status, "ready");
+  assert.equal(backup.recipe_uuid, RECIPE);
+  assert.equal(backups.get("backup-1").status, "ready");
+  assert.equal(sessions.get("s1").state, "stopped");
+  assert.equal(sessions.get("s1").saved_backup_id, "backup-1");
+  assert.equal(calls[0][0], "save");
+});
+
+test("does not invoke provider for a session belonging to another owner", async () => {
+  const { service, calls } = setup();
+  await assert.rejects(() => service.saveSessionSnapshot({
+    sessionId: "s1", ownerId: "u2", applicationId: "a1", packageName: "com.example.test",
+    recipeName: "Backup", osImageName: "Image",
+  }), { code: "SESSION_ACCESS_DENIED" });
+  assert.equal(calls.length, 0);
+});
+
+test("fails closed when no verified save adapter is configured", async () => {
+  const { service, backups, calls } = setup({ snapshotEnabled: false });
+  await assert.rejects(() => service.saveSessionSnapshot({
+    sessionId: "s1", ownerId: "u1", applicationId: "a1", packageName: "com.example.test",
+    recipeName: "Backup", osImageName: "Image",
+  }), { code: "PROVIDER_PERSISTENCE_UNAVAILABLE" });
+  assert.equal(backups.size, 0);
+  assert.equal(calls.length, 0);
+});
+
+test("restores only an owner-scoped ready matching recipe", async () => {
+  const { service, backups, calls } = setup();
+  backups.set("b1", {
+    id: "b1", owner_id: "u1", application_id: "a1", version_id: "v1", session_id: "s1",
+    provider: "genymotion-saas", backup_kind: "provider_recipe", status: "ready",
+    source_package_name: "com.example.test", recipe_uuid: RECIPE,
+  });
+  const restored = await service.restoreSnapshot({
+    backupId: "b1", ownerId: "u1", applicationId: "a1",
+    packageName: "com.example.test", sessionId: "restore-1",
+  });
+  assert.equal(restored.providerSessionId, INSTANCE);
+  assert.deepEqual(calls[0], ["restore", { recipeUuid: RECIPE, sessionId: "restore-1" }]);
+});
+
+test("blocks cross-owner and cross-package restores before contacting provider", async () => {
+  const { service, backups, calls } = setup();
+  backups.set("b1", {
+    id: "b1", owner_id: "u1", application_id: "a1", provider: "genymotion-saas",
+    backup_kind: "provider_recipe", status: "ready", source_package_name: "com.example.test",
+    recipe_uuid: RECIPE,
+  });
+  await assert.rejects(() => service.restoreSnapshot({
+    backupId: "b1", ownerId: "u2", applicationId: "a1", packageName: "com.example.test", sessionId: "r1",
+  }), { code: "BACKUP_ACCESS_DENIED" });
+  await assert.rejects(() => service.restoreSnapshot({
+    backupId: "b1", ownerId: "u1", applicationId: "a1", packageName: "com.other.app", sessionId: "r2",
+  }), { code: "BACKUP_PACKAGE_MISMATCH" });
+  assert.equal(calls.length, 0);
+});
