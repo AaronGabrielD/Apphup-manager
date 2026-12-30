@@ -192,3 +192,31 @@ Las URLs temporales de streaming, ADB, subida y descarga se tratarán como secre
 - Documentar límites, errores y coste de este proceso.
 
 Hasta completar estas pruebas no se marcarán las fases 4 o 5 como terminadas.
+
+---
+
+## 10. Actualización de implementación (30 de diciembre de 2026)
+
+La implementación en la rama `feature/runtime-core` es parcial. El estado real debe leerse junto con [PERSISTENCE_IMPLEMENTATION.md](./PERSISTENCE_IMPLEMENTATION.md).
+
+### Corrección importante sobre el guardado Genymotion
+
+La API HTTP pública documenta instancias desechables: se inician desde una receta y al detenerse se destruyen, perdiéndose los cambios de la sesión. No hay que tratar la API REST de start/stop como un mecanismo de persistencia.
+
+El guardado documentado es el CLI `gmsaas instances saveas <instance_uuid> --osimage-name <image_name> --recipe-name <recipe_name>`. El comando detiene la instancia y crea una imagen y una receta personalizada. El adaptador actual exige verificar el UUID de la instancia, nombres de receta/imagen y una única coincidencia en `GET /v3/recipes/` antes de marcar el respaldo como listo. Referencias: [API HTTP SaaS](https://developer.genymotion.com/saas/) y [comandos gmsaas](https://docs.genymotion.com/tools/saas/gmsaas/gmsaas_commands/).
+
+### Qué está implementado en el repositorio
+
+- Entidades de sesión y respaldo con `owner_id`; lectura limitada al propietario y escritura permitida solo para el rol de servicio/admin.
+- Ciclo de vida de backup con estados `saving`, `ready` y `failed`.
+- Verificación de hash SHA-256/tamaño para exportaciones de aplicación y verificación de UUID/nombre para recetas del proveedor.
+- Servicio de orquestación de guardado/restauración con stores y proveedor inyectados.
+- Adaptador `gmsaas saveas` y pequeño runner local bajo `tools/genymotion-backup-runner`, restringido a un único comando y argumentos controlados.
+- Server functions autenticadas para consultar el historial del propietario y descubrir capacidades.
+- Panel de historial de respaldos en la pantalla de gestión de aplicaciones Android.
+
+### Lo que continúa sin verificar
+
+No hay token de Genymotion, runner instalado/ejecutándose ni APK de prueba. El servidor aún informa que la capacidad de guardar/restaurar no está disponible hasta configurar la conexión externa. Tampoco se ha probado que el estado privado de una app concreta sobreviva a un ciclo real de saveas y restore. Google Drive no está conectado. No se ha aplicado ningún esquema a la app desplegada y no se ha publicado nada.
+
+Los tests son código escrito; no se deben describir como aprobados hasta que GitHub Actions termine correctamente. No se declara la fase 5 terminada de extremo a extremo hasta completar la lista de aceptación en [PERSISTENCE_IMPLEMENTATION.md](./PERSISTENCE_IMPLEMENTATION.md).
