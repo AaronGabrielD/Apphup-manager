@@ -48,7 +48,8 @@ test("fails closed when CLI reports failure", async () => {
 test("requires a uniquely found new recipe to mark it as restorable", async () => {
   const adapter = createGenymotionCliBackupAdapter({
     execute: async () => ({ exitCode: 0, stdout: JSON.stringify({
-      recipe_name: "AppHub backup", osimage_name: "AppHub image", exit_code: 0,
+      instance_uuid: INSTANCE_UUID, recipe_name: "AppHub backup",
+      osimage_name: "AppHub image", exit_code: 0,
     }) }),
     listRecipes: async () => ({ results: [] }),
   });
