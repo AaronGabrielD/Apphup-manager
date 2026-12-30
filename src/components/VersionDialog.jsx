@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Loader2, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { base44 } from "@/api/base44Client";
@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { ANDROID_DISTRIBUTIONS, DIST_LABELS, IOS_DISTRIBUTIONS, canOwnApp, validateBuildFile } from "@/lib/appHelpers";
+import { inspectApkFile } from "@/lib/apk/apk-inspector";
 
 export default function VersionDialog({ open, onOpenChange, app, user, onCreated }) {
   const [platform, setPlatform] = useState("android");
@@ -17,6 +18,9 @@ export default function VersionDialog({ open, onOpenChange, app, user, onCreated
   const [buildNumber, setBuildNumber] = useState("");
   const [distType, setDistType] = useState("apk");
   const [file, setFile] = useState(null);
+  const [apkMetadata, setApkMetadata] = useState(null);
+  const [inspecting, setInspecting] = useState(false);
+  const selectionRef = useRef(0);
   const [distributionUrl, setDistributionUrl] = useState("");
   const [instructions, setInstructions] = useState("");
   const [notes, setNotes] = useState("");
@@ -33,7 +37,10 @@ export default function VersionDialog({ open, onOpenChange, app, user, onCreated
     setDistType(p === "ios" ? "testflight" : "apk");
     setVersionNumber("");
     setBuildNumber("");
+    selectionRef.current += 1;
     setFile(null);
+    setApkMetadata(null);
+    setInspecting(false);
     setDistributionUrl("");
     setInstructions("");
     setNotes("");
@@ -44,8 +51,44 @@ export default function VersionDialog({ open, onOpenChange, app, user, onCreated
   const changePlatform = (p) => {
     setPlatform(p);
     setDistType(p === "ios" ? "testflight" : "apk");
+    selectionRef.current += 1;
     setFile(null);
+    setApkMetadata(null);
+    setInspecting(false);
     setError("");
+  };
+
+  const changeDistributionType = (value) => {
+    setDistType(value);
+    setApkMetadata(null);
+    setError("");
+  };
+
+  const selectBuildFile = async (event) => {
+    const selectedFile = event.target.files?.[0] || null;
+    const selectionId = ++selectionRef.current;
+    setFile(selectedFile);
+    setApkMetadata(null);
+    setError("");
+
+    if (!selectedFile || platform !== "android" || !selectedFile.name.toLowerCase().endsWith(".apk")) {
+      setInspecting(false);
+      return;
+    }
+
+    setInspecting(true);
+    try {
+      const metadata = await inspectApkFile(selectedFile);
+      if (selectionId === selectionRef.current) setApkMetadata(metadata);
+    } catch (inspectionError) {
+      if (selectionId === selectionRef.current) {
+        setFile(null);
+        setError(inspectionError?.message || "No se pudo verificar el APK.");
+        event.target.value = "";
+      }
+    } finally {
+      if (selectionId === selectionRef.current) setInspecting(false);
+    }
   };
 
   const distOptions = platform === "ios" ? IOS_DISTRIBUTIONS : ANDROID_DISTRIBUTIONS;
@@ -61,6 +104,10 @@ export default function VersionDialog({ open, onOpenChange, app, user, onCreated
       const fileError = validateBuildFile(file, platform);
       if (fileError) return setError(fileError);
     }
+    if (platform === "android" && distType === "apk" && file && !apkMetadata) {
+      return setError("El APK debe superar la verificación de su manifiesto antes de subirse.");
+    }
+    if (inspecting) return setError("Espera a que termine la verificación del archivo.");
     if (platform === "ios" && !distributionUrl.trim()) {
       return setError("En iPhone se requiere un enlace autorizado (TestFlight, Ad Hoc o distribución empresarial).");
     }
@@ -73,6 +120,9 @@ export default function VersionDialog({ open, onOpenChange, app, user, onCreated
       let file_size = 0;
       if (file) {
         const res = await base44.integrations.Core.UploadPrivateFile({ file });
+        if (typeof res?.file_uri !== "string" || !res.file_uri.trim()) {
+          throw new Error("El almacenamiento no devolvió una ubicación privada para el archivo.");
+        }
         file_uri = res.file_uri;
         file_name = file.name;
         file_size = file.size;
@@ -91,6 +141,13 @@ export default function VersionDialog({ open, onOpenChange, app, user, onCreated
         file_uri,
         file_name,
         file_size,
+        package_name: apkMetadata?.packageName || "",
+        apk_version_name: apkMetadata?.versionName || "",
+        apk_version_code: apkMetadata?.versionCode ?? null,
+        min_sdk_version: apkMetadata?.minSdkVersion ?? null,
+        target_sdk_version: apkMetadata?.targetSdkVersion ?? null,
+        apk_manifest_valid: Boolean(apkMetadata),
+        apk_installable: Boolean(apkMetadata && platform === "android" && distType === "apk"),
         distribution_url: distributionUrl.trim(),
         install_instructions: instructions.trim(),
         release_notes: notes.trim(),
@@ -156,7 +213,7 @@ export default function VersionDialog({ open, onOpenChange, app, user, onCreated
 
           <div className="space-y-1.5">
             <Label>Método de distribución</Label>
-            <Select value={distType} onValueChange={setDistType}>
+            <Select value={distType} onValueChange={changeDistributionType}>
               <SelectTrigger>
                 <SelectValue />
               </SelectTrigger>
@@ -190,10 +247,23 @@ export default function VersionDialog({ open, onOpenChange, app, user, onCreated
                 type="file"
                 accept={platform === "ios" ? ".ipa" : ".apk,.aab"}
                 className="hidden"
-                onChange={(e) => setFile(e.target.files?.[0] || null)}
+                onChange={selectBuildFile}
               />
             </label>
           </div>
+          {inspecting && <p className="text-xs text-slate-500">Verificando el ZIP y el manifiesto Android…</p>}
+          {apkMetadata && (
+            <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
+              <p className="font-semibold">APK verificado · {apkMetadata.packageName}</p>
+              <p>Versión interna: {apkMetadata.versionName || "no declarada"} · versionCode: {apkMetadata.versionCode ?? "no declarado"}</p>
+              <p>SDK mínimo: {apkMetadata.minSdkVersion ?? "no declarado"} · SDK objetivo: {apkMetadata.targetSdkVersion ?? "no declarado"}</p>
+            </div>
+          )}
+          {platform === "android" && distType === "aab" && (
+            <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-800">
+              Un AAB se puede conservar para distribución, pero no se instala directamente en el dispositivo remoto. Para ejecutarlo habrá que generar un APK instalable mediante un flujo de conversión verificado.
+            </p>
+          )}
 
           <div className="space-y-1.5">
             <Label htmlFor="v-url">{platform === "ios" ? "Enlace autorizado (obligatorio)" : "Enlace de distribución (opcional)"}</Label>
@@ -236,7 +306,7 @@ export default function VersionDialog({ open, onOpenChange, app, user, onCreated
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Cancelar
             </Button>
-            <Button type="submit" disabled={saving} className="bg-slate-900 hover:bg-slate-800">
+            <Button type="submit" disabled={saving || inspecting} className="bg-slate-900 hover:bg-slate-800">
               {saving && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}
               Registrar versión
             </Button>
