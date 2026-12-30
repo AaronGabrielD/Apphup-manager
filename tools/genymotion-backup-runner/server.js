@@ -1,6 +1,8 @@
 import { createServer } from "node:http";
 import { execFile } from "node:child_process";
 import { createHash, timingSafeEqual } from "node:crypto";
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 
 const UUID_V4_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const SAFE_NAME_PATTERN = /^[a-zA-Z0-9][a-zA-Z0-9 _.-]{0,63}$/;
@@ -182,7 +184,7 @@ export function createGenymotionBackupRunnerServer({
   });
 }
 
-if (import.meta.url === new URL(process.argv[1], "file:").href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   const port = Number(process.env.PORT || 8787);
   const token = process.env.APPHUB_RUNNER_TOKEN;
   const command = process.env.GMSAAS_COMMAND || "gmsaas";
