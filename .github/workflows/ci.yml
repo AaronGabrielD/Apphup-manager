@@ -4,14 +4,18 @@ on:
   push:
     branches: [main, develop]
   pull_request:
-    branches: [main]
+    branches: [main, develop]
 
 permissions:
   contents: read
 
+concurrency:
+  group: apphub-ci-${{ github.event.pull_request.head.ref || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   validate:
-    name: Lint and build
+    name: Lint, tests and build
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -22,6 +26,9 @@ jobs:
           node-version: 22
       - name: Install dependencies
         run: npm install --no-audit --no-fund
+      - name: Unit tests
+        if: ${{ github.event_name == 'pull_request' || hashFiles('tests/**/*.test.js') != '' }}
+        run: npm test
       - name: Lint
         run: npm run lint
       - name: Build
