@@ -12,6 +12,7 @@ import AppIcon from "@/components/AppIcon";
 import VersionRow from "@/components/VersionRow";
 import VersionDialog from "@/components/VersionDialog";
 import GrantAccessDialog from "@/components/GrantAccessDialog";
+import AndroidBackupPanel from "@/components/runtime/AndroidBackupPanel";
 import { canManageApp, canOwnApp, formatDate } from "@/lib/appHelpers";
 import { invalidateCache, listMyWorkspaces, syncAppSnapshot } from "@/lib/appService";
 
@@ -207,6 +208,10 @@ function ManageApp() {
           </div>
         )}
       </section>
+
+      {isOwner && (app.platforms || []).includes("android") && (
+        <AndroidBackupPanel applicationId={app.id} />
+      )}
 
       {isOwner && (
         <section className="border-2 border-ink bg-white p-6 shadow-retro">
