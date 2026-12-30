@@ -20,7 +20,7 @@ function parseRunnerUrl(value) {
 }
 
 function extractSaveAsArgs(args) {
-  if (!Array.isArray(args) || args.length !== 8) {
+  if (!Array.isArray(args) || args.length !== 9) {
     throw codeError("INVALID_BACKUP_RUNNER_COMMAND", "Only the fixed gmsaas saveas argument list is allowed.");
   }
   const [formatFlag, format, instances, operation, instanceUuid, imageFlag, osImageName, recipeFlag, recipeName] = args;
