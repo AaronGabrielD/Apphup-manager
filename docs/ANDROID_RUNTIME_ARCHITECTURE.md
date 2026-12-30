@@ -98,13 +98,16 @@ Ventajas:
 - API pública para crear/detener dispositivos y recuperar datos de conexión.
 - La respuesta de instancia documenta campos para ADB, subida de archivos y WebRTC.
 - La guía del proveedor documenta instalación APK mediante widget, arrastrar y soltar o ADB.
-- Existe flujo de guardado manual de una instancia como receta/imagen personalizada.
+- Genymotion publica un reproductor JavaScript WebRTC de código abierto para integrar instancias SaaS o PaaS en una página propia: https://github.com/Genymobile/genymotion-device-web-player
+- El reproductor puede presentar la pantalla del dispositivo e interactuar con él; el flujo SaaS requiere generar una credencial de acceso acotada a la instancia.
+- Existe flujo de guardado manual de una instancia como receta/imagen personalizada mediante el CLI oficial.
 
 Límites:
-- El API público crea instancias desechables. Al detenerlas se destruyen y las modificaciones se pierden, salvo que se guarden mediante el flujo de recetas documentado.
+- El API REST crea instancias desechables. Al detenerlas se destruyen y las modificaciones se pierden salvo que se guarden mediante el flujo de recetas.
+- La documentación pública describe el guardado mediante el CLI `gmsaas`, no como una operación REST equivalente en el flujo inspeccionado. Un servicio backend/worker que ejecute el CLI puede ser necesario para el guardado automático; esto debe confirmarse en la prueba técnica.
 - El precio Pay-As-You-Go publicado es US$0,06 por minuto de dispositivo activo; requiere método de pago. No es una opción de uso gratuito continuo.
-- La prueba individual que publica Genymotion ofrece 60 minutos, hasta dos dispositivos simultáneos y requiere solicitud previa.
-- La API de administración no equivale por sí sola a un visor web integrado. Hay que validar el protocolo WebRTC/streamer y el flujo de control real antes de elegir este proveedor.
+- La prueba individual publicada ofrece 60 minutos y hasta dos dispositivos simultáneos, mediante solicitud previa.
+- Aunque el reproductor oficial existe, falta ejecutar una prueba de extremo a extremo con un dispositivo real y credenciales válidas.
 
 ### Alternativa autogestionada
 
@@ -112,7 +115,7 @@ Un runtime Android autogestionado puede reducir el coste por minuto del proveedo
 
 ## 5. Decisión provisional
 
-**No seleccionar un proveedor todavía.** Primero se implementa el contrato neutral y se verifica qué exige cada proveedor para una prueba real. La decisión se tomará con una matriz de evidencia:
+**Candidato principal para el primer PoC: Genymotion SaaS + device-web-player.** La documentación confirma API SaaS, instalación de APK, ADB y reproductor WebRTC propio. No se declara seleccionado para producción hasta validar una sesión real y su persistencia. Appetize permanece como alternativa de comparación, pero su Free limita sesión a 3 minutos y no deja claras en la tabla pública las prestaciones de embed/API incluidas. Primero se implementa el contrato neutral y se verifica el flujo real con una prueba técnica:
 
 | Criterio | Prueba necesaria |
 |---|---|
