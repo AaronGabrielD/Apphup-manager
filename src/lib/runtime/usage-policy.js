@@ -10,6 +10,30 @@ function isFiniteNonNegative(value) {
   return Number.isFinite(value) && value >= 0;
 }
 
+function validatePolicy(policy) {
+  if (!policy || typeof policy !== "object" || Array.isArray(policy)) {
+    return ["INVALID_POLICY"];
+  }
+
+  const reasons = [];
+  if (!Number.isFinite(policy.maxSessionMinutes) || policy.maxSessionMinutes <= 0) {
+    reasons.push("INVALID_POLICY_SESSION_LIMIT");
+  }
+  if (!Number.isInteger(policy.maxConcurrentSessions) || policy.maxConcurrentSessions <= 0) {
+    reasons.push("INVALID_POLICY_CONCURRENCY_LIMIT");
+  }
+  if (!isFiniteNonNegative(policy.maxMonthlyMinutes)) {
+    reasons.push("INVALID_POLICY_MONTHLY_MINUTES");
+  }
+  if (!isFiniteNonNegative(policy.monthlyBudgetCents)) {
+    reasons.push("INVALID_POLICY_BUDGET");
+  }
+  if (typeof policy.paidUsageEnabled !== "boolean") {
+    reasons.push("INVALID_POLICY_PAID_USAGE_FLAG");
+  }
+  return reasons;
+}
+
 export function estimateRuntimeCostCents(minutes, pricePerMinuteCents) {
   if (!isFiniteNonNegative(minutes) || !isFiniteNonNegative(pricePerMinuteCents)) {
     throw new TypeError("Runtime minutes and price must be finite non-negative numbers.");
@@ -29,17 +53,17 @@ export function evaluateRuntimeStart({
   pricePerMinuteCents = 0,
   policy = DEFAULT_RUNTIME_POLICY,
 }) {
-  const reasons = [];
+  const reasons = validatePolicy(policy);
 
   if (!Number.isFinite(requestedMinutes) || requestedMinutes <= 0) {
     reasons.push("INVALID_DURATION");
   }
 
-  if (!Number.isFinite(activeSessions) || activeSessions < 0) {
+  if (!Number.isInteger(activeSessions) || activeSessions < 0) {
     reasons.push("INVALID_ACTIVE_SESSION_COUNT");
   }
 
-  if (!Number.isFinite(monthlyUsedMinutes) || monthlyUsedMinutes < 0) {
+  if (!isFiniteNonNegative(monthlyUsedMinutes)) {
     reasons.push("INVALID_MONTHLY_USAGE");
   }
 
