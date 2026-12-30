@@ -107,3 +107,67 @@ test("blocks cross-owner and cross-package restores before contacting provider",
   }), { code: "BACKUP_PACKAGE_MISMATCH" });
   assert.equal(calls.length, 0);
 });
+test("records the device as stopped when saveas stops it but recipe verification fails", async () => {
+  const { service, backups, sessions } = setup();
+  const original = service;
+  assert.ok(original);
+  const broken = setup();
+  const invalidProvider = {
+    id: "genymotion-saas",
+    saveSessionState: async () => ({ saved: true, instanceStopped: true, recipeUuid: "invalid" }),
+  };
+  const failingService = createRuntimePersistenceService({
+    provider: invalidProvider,
+    backupStore: {
+      create: async (record) => { broken.backups.set(record.id, record); return record; },
+      get: async (id) => broken.backups.get(id) || null,
+      update: async (id, record) => { broken.backups.set(id, record); return record; },
+    },
+    sessionStore: {
+      get: async (id) => broken.sessions.get(id),
+      update: async (id, patch) => {
+        const next = { ...broken.sessions.get(id), ...patch };
+        broken.sessions.set(id, next);
+        return next;
+      },
+    },
+    createId: () => "failed-backup",
+  });
+  await assert.rejects(() => failingService.saveSessionSnapshot({
+    sessionId: "s1", ownerId: "u1", applicationId: "a1", packageName: "com.example.test",
+    recipeName: "AppHub backup", osImageName: "Android image",
+  }), { code: "INVALID_BACKUP_RECIPE_ID" });
+  assert.equal(broken.sessions.get("s1").state, "stopped");
+  assert.equal(broken.sessions.get("s1").last_provider_state, "SAVED_UNVERIFIED");
+  assert.equal(broken.backups.get("failed-backup").status, "failed");
+  assert.equal(backups.size, 0);
+  assert.equal(sessions.get("s1").state, "running");
+});
+
+test("keeps a ready snapshot if the separate session status update fails", async () => {
+  const state = setup();
+  const brokenService = createRuntimePersistenceService({
+    provider: {
+      id: "genymotion-saas",
+      saveSessionState: async () => ({
+        saved: true, instanceStopped: true, recipeUuid: RECIPE,
+        recipeName: "AppHub backup", osImageName: "Android image",
+      }),
+    },
+    backupStore: {
+      create: async (record) => { state.backups.set(record.id, record); return record; },
+      get: async (id) => state.backups.get(id) || null,
+      update: async (id, record) => { state.backups.set(id, record); return record; },
+    },
+    sessionStore: {
+      get: async (id) => state.sessions.get(id),
+      update: async () => { throw new Error("session store unavailable"); },
+    },
+    createId: () => "ready-backup",
+  });
+  await assert.rejects(() => brokenService.saveSessionSnapshot({
+    sessionId: "s1", ownerId: "u1", applicationId: "a1", packageName: "com.example.test",
+    recipeName: "AppHub backup", osImageName: "Android image",
+  }), { code: "BACKUP_SESSION_SYNC_FAILED" });
+  assert.equal(state.backups.get("ready-backup").status, "ready");
+});
