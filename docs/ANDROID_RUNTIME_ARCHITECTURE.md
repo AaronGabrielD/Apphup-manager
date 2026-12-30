@@ -98,8 +98,10 @@ Ventajas:
 - API pública para crear/detener dispositivos y recuperar datos de conexión.
 - La respuesta de instancia documenta campos para ADB, subida de archivos y WebRTC.
 - La guía del proveedor documenta instalación APK mediante widget, arrastrar y soltar o ADB.
-- Genymotion publica un reproductor JavaScript WebRTC de código abierto para integrar instancias SaaS o PaaS en una página propia: https://github.com/Genymobile/genymotion-device-web-player
-- El reproductor puede presentar la pantalla del dispositivo e interactuar con él; el flujo SaaS requiere generar una credencial de acceso acotada a la instancia.
+- Genymotion publica un reproductor JavaScript WebRTC de código abierto (MIT) para integrar instancias SaaS o PaaS en una página propia: https://github.com/Genymobile/genymotion-device-web-player
+- El reproductor puede presentar la pantalla y soporta interacciones de toque, ratón y teclado; también documenta un widget de carga que puede instalar APK/ZIP soltados sobre la pantalla.
+- El API devuelve la dirección WebRTC y el URL de subida del dispositivo. Para conectar el reproductor SaaS se consulta la instancia y se solicita `POST /v1/instances/access-token`; el token devuelto está acotado a esa instancia.
+- La guía oficial permite instalar APK con widget, carga de archivos o ADB.
 - Existe flujo de guardado manual de una instancia como receta/imagen personalizada mediante el CLI oficial.
 
 Límites:
@@ -107,7 +109,9 @@ Límites:
 - La documentación pública describe el guardado mediante el CLI `gmsaas`, no como una operación REST equivalente en el flujo inspeccionado. Un servicio backend/worker que ejecute el CLI puede ser necesario para el guardado automático; esto debe confirmarse en la prueba técnica.
 - El precio Pay-As-You-Go publicado es US$0,06 por minuto de dispositivo activo; requiere método de pago. No es una opción de uso gratuito continuo.
 - La prueba individual publicada ofrece 60 minutos y hasta dos dispositivos simultáneos, mediante solicitud previa.
-- Aunque el reproductor oficial existe, falta ejecutar una prueba de extremo a extremo con un dispositivo real y credenciales válidas.
+- El flujo de guardado es manual en la documentación; el backend necesitaría orquestarlo (por ejemplo, un worker con `gmsaas instances save/saveas`) y validar qué datos de la app se conservan.
+- Para ADB, Genymotion documenta requisitos de Python/pip y Android SDK platform-tools; esto no se ejecuta directamente dentro de un Cloudflare Worker. El método de instalación automatizada debe resolverse con un servicio de control compatible o validarse la carga del widget.
+- Aunque reproductor, instalación y guardado están documentados, falta ejecutar una prueba de extremo a extremo con dispositivo real y credenciales válidas.
 
 ### Alternativa autogestionada
 
@@ -192,3 +196,14 @@ Las URLs temporales de streaming, ADB, subida y descarga se tratarán como secre
 - Documentar límites, errores y coste de este proceso.
 
 Hasta completar estas pruebas no se marcarán las fases 4 o 5 como terminadas.
+
+
+## 10. Evidencia técnica adicional para Genymotion SaaS
+
+- El proyecto oficial `genymotion-device-web-player` documenta que se usa `DeviceRendererFactory.setupRenderer(container, webrtcAddress, options)` y que el navegador recibe un token de acceso limitado a la instancia.
+- El reproductor incluye controles compatibles con SaaS: toque, teclado y ratón, y un widget opcional de carga de archivos que instala APK/ZIP soltados sobre la vista.
+- La guía de despliegue recomienda imágenes ARM64 para compatibilidad con aplicaciones modernas; las imágenes x86/x86_64 han sido retiradas en la guía actual de SaaS.
+- Genymotion advierte que cerrar el navegador no detiene el dispositivo, que los cambios no se guardan automáticamente y que hay que guardar la instancia explícitamente. El guardado detiene el dispositivo y tarda varios minutos.
+- El CLI `gmsaas` documenta `instances save` y `instances saveas`; requiere Python y Android SDK platform-tools para el flujo ADB. La necesidad de un runner separado del Worker web se considera un riesgo arquitectónico por resolver.
+
+Estas evidencias hacen de Genymotion SaaS el mejor candidato para el PoC, pero aún no prueban que el servicio de guardado preserve de forma correcta todos los datos privados de una app Android. Esa es una prueba obligatoria de fase 5.
