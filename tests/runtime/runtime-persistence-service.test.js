@@ -36,6 +36,11 @@ function setup({ snapshotEnabled = true } = {}) {
     },
     sessionStore: {
       get: async (id) => sessions.get(id) || null,
+      create: async (record) => {
+        const created = { id: "s2", ...record };
+        sessions.set(created.id, created);
+        return created;
+      },
       update: async (id, patch) => { const next = { ...sessions.get(id), ...patch }; sessions.set(id, next); return next; },
     },
     createId: () => "backup-1",
@@ -86,10 +91,14 @@ test("restores only an owner-scoped ready matching recipe", async () => {
   });
   const restored = await service.restoreSnapshot({
     backupId: "b1", ownerId: "u1", applicationId: "a1",
-    packageName: "com.example.test", sessionId: "restore-1",
+    packageName: "com.example.test", reservedMinutes: 5, estimatedCostCents: 0,
   });
   assert.equal(restored.providerSessionId, INSTANCE);
-  assert.deepEqual(calls[0], ["restore", { recipeUuid: RECIPE, sessionId: "restore-1" }]);
+  assert.equal(restored.session.id, "s2");
+  assert.equal(restored.session.state, "provisioning");
+  assert.equal(restored.session.provider_session_id, INSTANCE);
+  assert.equal(restored.session.provider_recipe_uuid, RECIPE);
+  assert.deepEqual(calls[0], ["restore", { recipeUuid: RECIPE, sessionId: "s2" }]);
 });
 
 test("blocks cross-owner and cross-package restores before contacting provider", async () => {
