@@ -1,0 +1,196 @@
+{
+  "name": "Version",
+  "type": "object",
+  "properties": {
+    "application_id": {
+      "type": "string",
+      "description": "Aplicaci\u00f3n a la que pertenece"
+    },
+    "application_name": {
+      "type": "string"
+    },
+    "app_visibility": {
+      "type": "string",
+      "enum": [
+        "public",
+        "private"
+      ],
+      "enumColors": [
+        "green",
+        "gray"
+      ],
+      "default": "private"
+    },
+    "app_members": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Emails de testers con acceso"
+    },
+    "app_editors": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Emails de desarrolladores autorizados"
+    },
+    "version_number": {
+      "type": "string",
+      "description": "N\u00famero de versi\u00f3n, p. ej. 1.2.0"
+    },
+    "build_number": {
+      "type": "string",
+      "description": "N\u00famero de build"
+    },
+    "platform": {
+      "type": "string",
+      "enum": [
+        "android",
+        "ios"
+      ],
+      "enumColors": [
+        "green",
+        "blue"
+      ]
+    },
+    "file_uri": {
+      "type": "string",
+      "description": "Archivo privado subido (APK, AAB, IPA)"
+    },
+    "file_name": {
+      "type": "string"
+    },
+    "file_size": {
+      "type": "number",
+      "description": "Tama\u00f1o en bytes"
+    },
+    "distribution_type": {
+      "type": "string",
+      "enum": [
+        "apk",
+        "aab",
+        "testflight",
+        "adhoc",
+        "enterprise",
+        "link"
+      ],
+      "enumColors": [
+        "green",
+        "green",
+        "blue",
+        "blue",
+        "purple",
+        "gray"
+      ],
+      "description": "M\u00e9todo de distribuci\u00f3n"
+    },
+    "distribution_url": {
+      "type": "string",
+      "description": "Enlace autorizado de distribuci\u00f3n"
+    },
+    "install_instructions": {
+      "type": "string",
+      "description": "Instrucciones de instalaci\u00f3n"
+    },
+    "release_notes": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "draft",
+        "pending_review",
+        "published",
+        "withdrawn"
+      ],
+      "enumColors": [
+        "gray",
+        "yellow",
+        "green",
+        "red"
+      ],
+      "default": "draft"
+    },
+    "uploaded_by_email": {
+      "type": "string"
+    },
+    "uploaded_by_name": {
+      "type": "string"
+    },
+    "published_date": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "application_id",
+    "version_number",
+    "platform",
+    "status"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "$and": [
+            {
+              "data.app_visibility": "public"
+            },
+            {
+              "data.status": "published"
+            }
+          ]
+        },
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "data.app_members": "{{user.email}}"
+        },
+        {
+          "data.app_editors": "{{user.email}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "created_by_id": "{{user.id}}"
+    },
+    "update": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "data.app_editors": {
+            "$in": [
+              "{{user.email}}"
+            ]
+          }
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

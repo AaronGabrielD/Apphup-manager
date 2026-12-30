@@ -1,0 +1,68 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 42 33% 92%;
+    --foreground: 40 8% 9%;
+    --card: 45 40% 97%;
+    --card-foreground: 40 8% 9%;
+    --popover: 45 40% 97%;
+    --popover-foreground: 40 8% 9%;
+    --primary: 40 8% 9%;
+    --primary-foreground: 45 40% 97%;
+    --secondary: 42 25% 86%;
+    --secondary-foreground: 40 8% 9%;
+    --muted: 42 22% 87%;
+    --muted-foreground: 40 6% 38%;
+    --accent: 14 73% 44%;
+    --accent-foreground: 45 40% 97%;
+    --destructive: 14 73% 44%;
+    --destructive-foreground: 45 40% 97%;
+    --border: 40 12% 70%;
+    --input: 40 12% 70%;
+    --ring: 14 73% 44%;
+    --chart-1: 14 73% 44%;
+    --chart-2: 86 28% 32%;
+    --chart-3: 38 80% 52%;
+    --chart-4: 40 8% 9%;
+    --chart-5: 30 30% 50%;
+    --radius: 2px;
+    --font-heading: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+    --font-body: "Work Sans", ui-sans-serif, system-ui, sans-serif;
+    --font-display: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+    --font-mono: "Space Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --sidebar-background: 45 40% 97%;
+    --sidebar-foreground: 40 8% 9%;
+    --sidebar-primary: 40 8% 9%;
+    --sidebar-primary-foreground: 45 40% 97%;
+    --sidebar-accent: 42 25% 86%;
+    --sidebar-accent-foreground: 40 8% 9%;
+    --sidebar-border: 40 8% 9%;
+    --sidebar-ring: 14 73% 44%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  html {
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    @apply bg-background text-foreground font-body;
+  }
+
+  h1, h2, h3, h4 {
+    @apply font-heading;
+  }
+
+  ::selection {
+    background: #e0a32e;
+    color: #1a1815;
+  }
+}

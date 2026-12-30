@@ -1,0 +1,153 @@
+{
+  "name": "Application",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "Nombre de la aplicaci\u00f3n"
+    },
+    "icon_url": {
+      "type": "string",
+      "description": "URL p\u00fablica del icono"
+    },
+    "description": {
+      "type": "string",
+      "description": "Descripci\u00f3n de la aplicaci\u00f3n"
+    },
+    "category": {
+      "type": "string",
+      "description": "Categor\u00eda de la aplicaci\u00f3n"
+    },
+    "platforms": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "android",
+          "ios"
+        ]
+      },
+      "description": "Plataformas soportadas"
+    },
+    "visibility": {
+      "type": "string",
+      "enum": [
+        "public",
+        "private"
+      ],
+      "enumColors": [
+        "green",
+        "gray"
+      ],
+      "default": "private",
+      "description": "Visibilidad en el cat\u00e1logo p\u00fablico o privada"
+    },
+    "owner_email": {
+      "type": "string",
+      "description": "Email del propietario"
+    },
+    "owner_name": {
+      "type": "string",
+      "description": "Nombre del propietario"
+    },
+    "workspace_id": {
+      "type": "string",
+      "description": "Espacio privado al que pertenece"
+    },
+    "workspace_name": {
+      "type": "string",
+      "description": "Nombre del espacio privado"
+    },
+    "members": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Emails de testers con acceso a la aplicaci\u00f3n"
+    },
+    "editors": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Emails de desarrolladores autorizados a subir versiones"
+    },
+    "latest_version": {
+      "type": "string",
+      "description": "\u00daltima versi\u00f3n publicada"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "active",
+        "archived"
+      ],
+      "enumColors": [
+        "green",
+        "gray"
+      ],
+      "default": "active"
+    }
+  },
+  "required": [
+    "name",
+    "visibility"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "data.visibility": "public"
+        },
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "data.members": "{{user.email}}"
+        },
+        {
+          "data.editors": "{{user.email}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "created_by_id": "{{user.id}}"
+    },
+    "update": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "data.editors": {
+            "$in": [
+              "{{user.email}}"
+            ]
+          }
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

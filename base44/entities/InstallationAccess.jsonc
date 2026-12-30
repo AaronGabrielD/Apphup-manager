@@ -1,0 +1,123 @@
+{
+  "name": "InstallationAccess",
+  "type": "object",
+  "properties": {
+    "application_id": {
+      "type": "string"
+    },
+    "application_name": {
+      "type": "string"
+    },
+    "version_id": {
+      "type": "string"
+    },
+    "version_number": {
+      "type": "string"
+    },
+    "platform": {
+      "type": "string",
+      "enum": [
+        "android",
+        "ios"
+      ],
+      "enumColors": [
+        "green",
+        "blue"
+      ]
+    },
+    "distribution_type": {
+      "type": "string"
+    },
+    "link": {
+      "type": "string",
+      "description": "Enlace autorizado de descarga o distribuci\u00f3n"
+    },
+    "instructions": {
+      "type": "string"
+    },
+    "target_type": {
+      "type": "string",
+      "enum": [
+        "user",
+        "workspace"
+      ],
+      "enumColors": [
+        "blue",
+        "purple"
+      ],
+      "default": "user"
+    },
+    "target_name": {
+      "type": "string",
+      "description": "Nombre del usuario o espacio"
+    },
+    "target_emails": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Emails autorizados a ver este acceso"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "active",
+        "revoked"
+      ],
+      "enumColors": [
+        "green",
+        "red"
+      ],
+      "default": "active"
+    }
+  },
+  "required": [
+    "application_id",
+    "target_emails",
+    "status"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "data.target_emails": "{{user.email}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "created_by_id": "{{user.id}}"
+    },
+    "update": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}
