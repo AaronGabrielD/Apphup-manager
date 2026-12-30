@@ -74,33 +74,29 @@ export function createRuntimePersistenceService({
       }, now());
 
       const created = await backupStore.create(draft);
+      let providerStopped = false;
+      let ready;
       try {
         const artifact = await provider.saveSessionState(session.provider_session_id, {
           action: "SAVE_AS",
           newRecipeName: recipeName,
           newOsImageName: osImageName,
         });
-        if (!artifact?.saved || artifact.instanceStopped !== true) {
+        providerStopped = artifact?.instanceStopped === true;
+        if (!artifact?.saved || !providerStopped) {
           throw makeCodeError("BACKUP_PROVIDER_UNCONFIRMED", "The provider did not confirm a saved snapshot and stopped instance.");
         }
 
-        const ready = markRuntimeBackupReady(created, {
+        ready = markRuntimeBackupReady(created, {
           recipeUuid: artifact.recipeUuid,
           recipeName: artifact.recipeName || recipeName,
           osImageName: artifact.osImageName || osImageName,
         }, now());
         await backupStore.update(created.id, ready);
-        await sessionStore.update(session.id, {
-          state: "stopped",
-          saved_backup_id: created.id,
-          ended_at: now(),
-          last_provider_state: "SAVED",
-        });
-        return ready;
       } catch (error) {
         const failed = markRuntimeBackupFailed(created, error, now());
         await backupStore.update(created.id, failed);
-        if (error?.instanceStopped === true) {
+        if (providerStopped || error?.instanceStopped === true) {
           await sessionStore.update(session.id, {
             state: "stopped",
             ended_at: now(),
@@ -110,6 +106,23 @@ export function createRuntimePersistenceService({
         }
         throw error;
       }
+
+      // Keep a verified backup READY if syncing the separate session row fails.
+      // The provider has already stopped the disposable instance.
+      try {
+        await sessionStore.update(session.id, {
+          state: "stopped",
+          saved_backup_id: created.id,
+          ended_at: now(),
+          last_provider_state: "SAVED",
+        });
+      } catch {
+        throw makeCodeError(
+          "BACKUP_SESSION_SYNC_FAILED",
+          "The snapshot is ready, but the session record could not be synchronized. The device is stopped.",
+        );
+      }
+      return ready;
     },
 
     async restoreSnapshot({ backupId, ownerId, applicationId, packageName, sessionId } = {}) {
