@@ -9,7 +9,7 @@
     "lint": "eslint . --quiet",
     "lint:fix": "eslint . --fix",
     "preview": "vite preview",
-    "test": "node --test",
+    "test": "node --test tests tools/genymotion-backup-runner",
     "runner:genymotion": "npm --prefix tools/genymotion-backup-runner start",
     "runner:test": "npm --prefix tools/genymotion-backup-runner test"
   },
