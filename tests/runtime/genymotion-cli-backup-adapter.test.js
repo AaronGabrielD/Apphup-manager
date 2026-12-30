@@ -11,7 +11,7 @@ test("runs gmsaas saveas with argv and verifies the custom recipe", async () => 
     execute: async (input) => {
       calls.push(input);
       return { exitCode: 0, stdout: JSON.stringify({
-        instance_uuid: INSTANCE_UUID, recipe_name: "AppHub backup",
+        instance_uuid: INSTANCE_UUID + " ", recipe_name: "AppHub backup",
         osimage_name: "AppHub image", exit_code: 0,
       }) };
     },
@@ -70,4 +70,29 @@ test("rejects unsafe names and malformed UUIDs before executing a process", asyn
     providerSessionId: "invalid", newRecipeName: "AppHub backup", newOsImageName: "AppHub image",
   }), { code: "INVALID_BACKUP_INPUT" });
   assert.equal(invoked, false);
+});
+test("marks the instance as stopped when recipe lookup fails after a successful save", async () => {
+  const adapter = createGenymotionCliBackupAdapter({
+    execute: async () => ({ exitCode: 0, stdout: JSON.stringify({
+      instance_uuid: INSTANCE_UUID, recipe_name: "AppHub backup",
+      osimage_name: "AppHub image", exit_code: 0,
+    }) }),
+    listRecipes: async () => { throw new Error("temporary provider failure"); },
+  });
+  await assert.rejects(() => adapter.saveSessionState({
+    providerSessionId: INSTANCE_UUID, newRecipeName: "AppHub backup", newOsImageName: "AppHub image",
+  }), (error) => error.code === "BACKUP_RECIPE_LOOKUP_FAILED" && error.instanceStopped === true);
+});
+
+test("rejects a CLI result for a different instance", async () => {
+  const adapter = createGenymotionCliBackupAdapter({
+    execute: async () => ({ exitCode: 0, stdout: JSON.stringify({
+      instance_uuid: "b9cf7b2c-4d11-4777-97c7-29d3b5c68d59",
+      recipe_name: "AppHub backup", osimage_name: "AppHub image", exit_code: 0,
+    }) }),
+    listRecipes: async () => ({ results: [] }),
+  });
+  await assert.rejects(() => adapter.saveSessionState({
+    providerSessionId: INSTANCE_UUID, newRecipeName: "AppHub backup", newOsImageName: "AppHub image",
+  }), (error) => error.code === "BACKUP_CLI_RESULT_MISMATCH" && error.instanceStopped === true);
 });
