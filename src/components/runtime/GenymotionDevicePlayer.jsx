@@ -55,7 +55,6 @@ export default function GenymotionDevicePlayer({
           fileUpload: true,
           fileUploadUrl: connection.fileUploadUrl,
           mouse: true,
-          touch: true,
           keyboard: true,
           fullscreen: true,
           displayToolbar: true,
