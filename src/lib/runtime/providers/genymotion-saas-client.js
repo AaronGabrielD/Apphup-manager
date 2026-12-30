@@ -285,48 +285,8 @@ export function createGenymotionSaasClient({
       };
     },
 
-    async saveInstance(instanceUuid, {
-      action = "SAVE_AS",
-      newRecipeName,
-      newOsImageName,
-    } = {}) {
-      const uuid = requiredUuid(instanceUuid, "instanceUuid");
-      if (action !== "SAVE" && action !== "SAVE_AS") {
-        const error = new TypeError("Save action must be SAVE or SAVE_AS.");
-        error.code = "INVALID_PROVIDER_INPUT";
-        throw error;
-      }
-
-      const body = { action };
-      if (newRecipeName !== undefined) {
-        body.new_recipe_name = requiredString(newRecipeName, "newRecipeName", 128);
-      }
-      if (newOsImageName !== undefined) {
-        body.new_os_image_name = requiredString(newOsImageName, "newOsImageName", 128);
-      }
-
-      if (action === "SAVE_AS" && (!body.new_recipe_name || !body.new_os_image_name)) {
-        const error = new TypeError("SAVE_AS requires new recipe and OS image names.");
-        error.code = "INVALID_PROVIDER_INPUT";
-        throw error;
-      }
-
-      await request(`/v1/instances/${uuid}/save`, {
-        method: "POST",
-        body,
-        allowNoContent: true,
-      });
-
-      return {
-        instanceUuid: uuid,
-        action,
-        saved: true,
-        // Genymotion returns 204 and does not return the new recipe identifier here.
-        // The caller must refresh the user's recipes list to discover the saved recipe.
-        requiresRecipeRefresh: action === "SAVE_AS",
-      };
-    },
-
+    // Genymotion SaaS REST does not expose the gmsaas "instances saveas" CLI operation.
+    // Snapshot creation is intentionally delegated to an external adapter.
     async stopDisposableInstance(instanceUuid) {
       const uuid = requiredUuid(instanceUuid, "instanceUuid");
       return request(`/v1/instances/${uuid}/stop-disposable`, {
