@@ -1,0 +1,95 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+
+import {
+  DEFAULT_RUNTIME_POLICY,
+  estimateRuntimeCostCents,
+  evaluateRuntimeStart,
+} from "../../src/lib/runtime/usage-policy.js";
+
+test("estimates Genymotion usage cost without floating point cents", () => {
+  assert.equal(estimateRuntimeCostCents(10, 6), 60);
+  assert.equal(estimateRuntimeCostCents(0.5, 6), 3);
+});
+
+test("default policy blocks paid provider usage", () => {
+  const result = evaluateRuntimeStart({
+    requestedMinutes: 3,
+    activeSessions: 0,
+    monthlyUsedMinutes: 0,
+    pricePerMinuteCents: 6,
+  });
+
+  assert.equal(result.allowed, false);
+  assert.deepEqual(result.reasons, ["PAID_USAGE_DISABLED", "BUDGET_LIMIT"]);
+  assert.equal(result.estimatedCostCents, 18);
+});
+
+test("allows a session inside free trial limits when cost is zero", () => {
+  const result = evaluateRuntimeStart({
+    requestedMinutes: 5,
+    activeSessions: 0,
+    monthlyUsedMinutes: 10,
+    pricePerMinuteCents: 0,
+  });
+
+  assert.equal(result.allowed, true);
+  assert.deepEqual(result.reasons, []);
+});
+
+test("blocks overlong, over-concurrent and over-quota sessions", () => {
+  const result = evaluateRuntimeStart({
+    requestedMinutes: 6,
+    activeSessions: 1,
+    monthlyUsedMinutes: 28,
+    pricePerMinuteCents: 0,
+  });
+
+  assert.equal(result.allowed, false);
+  assert.deepEqual(result.reasons, [
+    "SESSION_DURATION_LIMIT",
+    "CONCURRENCY_LIMIT",
+    "MONTHLY_MINUTES_LIMIT",
+  ]);
+});
+
+test("paid runtime must be explicitly enabled and remain under budget", () => {
+  const policy = {
+    ...DEFAULT_RUNTIME_POLICY,
+    paidUsageEnabled: true,
+    monthlyBudgetCents: 100,
+  };
+
+  const allowed = evaluateRuntimeStart({
+    requestedMinutes: 10,
+    activeSessions: 0,
+    monthlyUsedMinutes: 0,
+    pricePerMinuteCents: 6,
+    policy,
+  });
+  const blocked = evaluateRuntimeStart({
+    requestedMinutes: 20,
+    activeSessions: 0,
+    monthlyUsedMinutes: 0,
+    pricePerMinuteCents: 6,
+    policy,
+  });
+
+  assert.equal(allowed.allowed, true);
+  assert.equal(blocked.allowed, false);
+  assert.deepEqual(blocked.reasons, ["BUDGET_LIMIT"]);
+});
+
+test("rejects invalid durations and provider prices", () => {
+  const result = evaluateRuntimeStart({
+    requestedMinutes: -1,
+    activeSessions: 0,
+    monthlyUsedMinutes: 0,
+    pricePerMinuteCents: Number.NaN,
+  });
+
+  assert.equal(result.allowed, false);
+  assert.ok(result.reasons.includes("INVALID_DURATION"));
+  assert.ok(result.reasons.includes("INVALID_PROVIDER_PRICE"));
+  assert.equal(result.estimatedCostCents, null);
+});
