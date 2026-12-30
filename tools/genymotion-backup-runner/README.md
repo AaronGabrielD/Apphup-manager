@@ -19,7 +19,8 @@ Este ejecutor local no sustituye a Genymotion. El uso de dispositivos SaaS puede
 - Windows 11 x86_64 (o Linux/macOS compatibles con `gmsaas`).
 - Node.js 22 o superior.
 - Python 3.10+, `pip` y Android SDK Platform Tools.
-- `gmsaas` 1.14.1 o posterior, autenticado y configurado.
+- `gmsaas` 1.14.1 o posterior (la documentación vigente requiere esta versión como mínimo), autenticado y configurado.
+- Token API de Genymotion. La CLI acepta `gmsaas auth token <token>` o la variable de entorno `GENYMOTION_API_TOKEN`.
 
 Instala `gmsaas` y configura el Android SDK siguiendo la documentación oficial. Después ejecuta `gmsaas doctor` hasta que informe que autenticación y SDK están correctos. No guardes tokens en el repositorio.
 
