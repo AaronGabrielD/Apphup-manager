@@ -210,3 +210,30 @@ test("does not leak the master API token in player configuration", async () => {
   const connection = await client.getPlayerConnection(INSTANCE_UUID);
   assert.equal(JSON.stringify(connection).includes("test-server-secret"), false);
 });
+
+test("lists paginated ARM64 recipes through the supported Genymotion v3 API", async () => {
+  const { client, calls } = makeClient(() => response(200, {
+    count: 1,
+    results: [{ uuid: RECIPE_UUID, status: "ready", name: "Android ARM64" }],
+  }));
+
+  const result = await client.listRecipes({ search: "Android 15", page: 2, pageSize: 20 });
+
+  const url = new URL(calls[0].url);
+  assert.equal(url.pathname, "/cloud/v3/recipes/");
+  assert.equal(url.searchParams.get("source"), "all");
+  assert.equal(url.searchParams.get("arch"), "arm64");
+  assert.equal(url.searchParams.get("search"), "Android 15");
+  assert.equal(url.searchParams.get("page"), "2");
+  assert.equal(url.searchParams.get("page_size"), "20");
+  assert.equal(result.results[0].uuid, RECIPE_UUID);
+});
+
+test("rejects unsupported emulator architecture before contacting Genymotion", async () => {
+  const { client, calls } = makeClient(() => response(200, { count: 0, results: [] }));
+  await assert.rejects(
+    () => client.listRecipes({ arch: "x86_64" }),
+    { code: "UNSUPPORTED_DEVICE_ARCHITECTURE" },
+  );
+  assert.equal(calls.length, 0);
+});
