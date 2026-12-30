@@ -4,7 +4,7 @@
   "properties": {
     "application_id": {
       "type": "string",
-      "description": "Aplicaci\u00f3n a la que pertenece"
+      "description": "Aplicación a la que pertenece"
     },
     "application_name": {
       "type": "string"
@@ -37,11 +37,11 @@
     },
     "version_number": {
       "type": "string",
-      "description": "N\u00famero de versi\u00f3n, p. ej. 1.2.0"
+      "description": "Número de versión, p. ej. 1.2.0"
     },
     "build_number": {
       "type": "string",
-      "description": "N\u00famero de build"
+      "description": "Número de build"
     },
     "platform": {
       "type": "string",
@@ -63,7 +63,7 @@
     },
     "file_size": {
       "type": "number",
-      "description": "Tama\u00f1o en bytes"
+      "description": "Tamaño en bytes"
     },
     "distribution_type": {
       "type": "string",
@@ -83,15 +83,15 @@
         "purple",
         "gray"
       ],
-      "description": "M\u00e9todo de distribuci\u00f3n"
+      "description": "Método de distribución"
     },
     "distribution_url": {
       "type": "string",
-      "description": "Enlace autorizado de distribuci\u00f3n"
+      "description": "Enlace autorizado de distribución"
     },
     "install_instructions": {
       "type": "string",
-      "description": "Instrucciones de instalaci\u00f3n"
+      "description": "Instrucciones de instalación"
     },
     "release_notes": {
       "type": "string"
@@ -121,6 +121,34 @@
     "published_date": {
       "type": "string",
       "format": "date-time"
+    },
+    "package_name": {
+      "type": "string",
+      "description": "Identificador extraído de AndroidManifest.xml"
+    },
+    "apk_version_name": {
+      "type": "string",
+      "description": "Versión interna declarada en el APK"
+    },
+    "apk_version_code": {
+      "type": "number",
+      "description": "Código de versión declarado en el APK"
+    },
+    "min_sdk_version": {
+      "type": "number",
+      "description": "SDK mínimo declarado en el APK"
+    },
+    "target_sdk_version": {
+      "type": "number",
+      "description": "SDK objetivo declarado en el APK"
+    },
+    "apk_manifest_valid": {
+      "type": "boolean",
+      "description": "Indica si el manifiesto binario del APK superó la inspección"
+    },
+    "apk_installable": {
+      "type": "boolean",
+      "description": "Indica si el artefacto corresponde a un APK que puede instalarse directamente"
     }
   },
   "required": [
