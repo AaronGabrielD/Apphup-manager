@@ -3,7 +3,7 @@ import { AlertCircle, Archive, CheckCircle2, Clock3, Database, Loader2 } from "l
 import {
   getAndroidPersistenceCapabilities,
   listAndroidRuntimeBackups,
-} from "@/lib/runtime/runtime.server";
+} from "@/lib/runtime/server-fns";
 
 function formatDate(value) {
   if (!value) return "Fecha no disponible";
