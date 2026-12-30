@@ -93,3 +93,27 @@ test("rejects invalid durations and provider prices", () => {
   assert.ok(result.reasons.includes("INVALID_PROVIDER_PRICE"));
   assert.equal(result.estimatedCostCents, null);
 });
+
+test("rejects an invalid or incomplete administrator policy", () => {
+  const result = evaluateRuntimeStart({
+    requestedMinutes: 1,
+    activeSessions: 0,
+    monthlyUsedMinutes: 0,
+    pricePerMinuteCents: 0,
+    policy: {
+      maxSessionMinutes: 0,
+      maxConcurrentSessions: -1,
+      maxMonthlyMinutes: Number.NaN,
+      paidUsageEnabled: "false",
+      monthlyBudgetCents: -1,
+    },
+  });
+
+  assert.equal(result.allowed, false);
+  assert.ok(result.reasons.includes("INVALID_POLICY_SESSION_LIMIT"));
+  assert.ok(result.reasons.includes("INVALID_POLICY_CONCURRENCY_LIMIT"));
+  assert.ok(result.reasons.includes("INVALID_POLICY_MONTHLY_MINUTES"));
+  assert.ok(result.reasons.includes("INVALID_POLICY_PAID_USAGE_FLAG"));
+  assert.ok(result.reasons.includes("INVALID_POLICY_BUDGET"));
+  assert.equal(result.estimatedCostCents, null);
+});
