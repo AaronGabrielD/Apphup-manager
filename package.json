@@ -82,7 +82,8 @@
     "three": "^0.171.0",
     "vaul": "^1.1.2",
     "zod": "~4.6.7",
-    "@genymotion/device-web-player": "4.3.1"
+    "@genymotion/device-web-player": "4.3.1",
+    "fflate": "0.8.4"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "^1.54.6",
