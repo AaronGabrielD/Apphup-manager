@@ -1,6 +1,5 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createServer } from "node:http";
 import { createGenymotionBackupRunnerServer } from "./server.js";
 
 async function withServer(options, run) {
