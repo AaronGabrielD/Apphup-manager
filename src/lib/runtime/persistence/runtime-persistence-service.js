@@ -95,7 +95,12 @@ export function createRuntimePersistenceService({
         await backupStore.update(created.id, ready);
       } catch (error) {
         const failed = markRuntimeBackupFailed(created, error, now());
-        await backupStore.update(created.id, failed);
+        let backupSyncError = null;
+        try {
+          await backupStore.update(created.id, failed);
+        } catch (persistError) {
+          backupSyncError = persistError;
+        }
         if (providerStopped || error?.instanceStopped === true) {
           await sessionStore.update(session.id, {
             state: "stopped",
@@ -103,6 +108,12 @@ export function createRuntimePersistenceService({
             last_provider_state: "SAVED_UNVERIFIED",
             failure_code: error?.code || "BACKUP_RECIPE_UNVERIFIED",
           });
+        }
+        if (backupSyncError) {
+          throw makeCodeError(
+            "BACKUP_RECORD_SYNC_FAILED",
+            "The provider operation failed and the backup record could not be synchronized.",
+          );
         }
         throw error;
       }
