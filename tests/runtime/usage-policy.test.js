@@ -17,6 +17,7 @@ test("default policy blocks paid provider usage", () => {
     requestedMinutes: 3,
     activeSessions: 0,
     monthlyUsedMinutes: 0,
+    monthlyUsedCents: 0,
     pricePerMinuteCents: 6,
   });
 
@@ -30,6 +31,7 @@ test("allows a session inside free trial limits when cost is zero", () => {
     requestedMinutes: 5,
     activeSessions: 0,
     monthlyUsedMinutes: 10,
+    monthlyUsedCents: 0,
     pricePerMinuteCents: 0,
   });
 
@@ -42,6 +44,7 @@ test("blocks overlong, over-concurrent and over-quota sessions", () => {
     requestedMinutes: 6,
     activeSessions: 1,
     monthlyUsedMinutes: 28,
+    monthlyUsedCents: 0,
     pricePerMinuteCents: 0,
   });
 
@@ -65,6 +68,7 @@ test("paid runtime must be explicitly enabled and remain under budget", () => {
     requestedMinutes: 10,
     activeSessions: 0,
     monthlyUsedMinutes: 0,
+    monthlyUsedCents: 0,
     pricePerMinuteCents: 6,
     policy,
   });
@@ -72,6 +76,7 @@ test("paid runtime must be explicitly enabled and remain under budget", () => {
     requestedMinutes: 20,
     activeSessions: 0,
     monthlyUsedMinutes: 0,
+    monthlyUsedCents: 0,
     pricePerMinuteCents: 6,
     policy,
   });
@@ -79,6 +84,17 @@ test("paid runtime must be explicitly enabled and remain under budget", () => {
   assert.equal(allowed.allowed, true);
   assert.equal(blocked.allowed, false);
   assert.deepEqual(blocked.reasons, ["BUDGET_LIMIT"]);
+
+  const cumulativeBlocked = evaluateRuntimeStart({
+    requestedMinutes: 5,
+    activeSessions: 0,
+    monthlyUsedMinutes: 10,
+    monthlyUsedCents: 80,
+    pricePerMinuteCents: 6,
+    policy,
+  });
+  assert.equal(cumulativeBlocked.allowed, false);
+  assert.deepEqual(cumulativeBlocked.reasons, ["BUDGET_LIMIT"]);
 });
 
 test("fails closed when the provider price is missing", () => {
@@ -86,10 +102,23 @@ test("fails closed when the provider price is missing", () => {
     requestedMinutes: 1,
     activeSessions: 0,
     monthlyUsedMinutes: 0,
+    monthlyUsedCents: 0,
   });
 
   assert.equal(result.allowed, false);
   assert.ok(result.reasons.includes("INVALID_PROVIDER_PRICE"));
+  assert.equal(result.estimatedCostCents, null);
+});
+test("fails closed when monthly spend is missing", () => {
+  const result = evaluateRuntimeStart({
+    requestedMinutes: 1,
+    activeSessions: 0,
+    monthlyUsedMinutes: 0,
+    pricePerMinuteCents: 0,
+  });
+
+  assert.equal(result.allowed, false);
+  assert.ok(result.reasons.includes("INVALID_MONTHLY_SPEND"));
   assert.equal(result.estimatedCostCents, null);
 });
 test("rejects invalid durations and provider prices", () => {
@@ -97,6 +126,7 @@ test("rejects invalid durations and provider prices", () => {
     requestedMinutes: -1,
     activeSessions: 0,
     monthlyUsedMinutes: 0,
+    monthlyUsedCents: 0,
     pricePerMinuteCents: Number.NaN,
   });
 
@@ -111,6 +141,7 @@ test("rejects an invalid or incomplete administrator policy", () => {
     requestedMinutes: 1,
     activeSessions: 0,
     monthlyUsedMinutes: 0,
+    monthlyUsedCents: 0,
     pricePerMinuteCents: 0,
     policy: {
       maxSessionMinutes: 0,
