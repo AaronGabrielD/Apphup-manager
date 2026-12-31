@@ -1,4 +1,4 @@
-import { crc32, inflateSync } from "fflate";
+import { inflateSync } from "fflate";
 
 export const DEFAULT_APK_LIMIT_BYTES = 150 * 1024 * 1024;
 export const MAX_MANIFEST_BYTES = 5 * 1024 * 1024;
@@ -10,6 +10,24 @@ const STRING_POOL_TYPE = 0x0001;
 const START_ELEMENT_TYPE = 0x0102;
 const UTF8_FLAG = 0x00000100;
 const INVALID_INDEX = 0xffffffff;
+
+// CRC-32/ISO-HDLC for ZIP entry integrity; implemented locally because
+// fflate exposes DEFLATE helpers but not a crc32 named export.
+const CRC32_TABLE = Uint32Array.from({ length: 256 }, (_, value) => {
+  let current = value;
+  for (let bit = 0; bit < 8; bit += 1) {
+    current = (current & 1) ? (0xedb88320 ^ (current >>> 1)) : (current >>> 1);
+  }
+  return current >>> 0;
+});
+
+function crc32(bytes) {
+  let checksum = 0xffffffff;
+  for (const byte of bytes) {
+    checksum = CRC32_TABLE[(checksum ^ byte) & 0xff] ^ (checksum >>> 8);
+  }
+  return (checksum ^ 0xffffffff) >>> 0;
+}
 
 export class ApkValidationError extends Error {
   constructor(code, message) {
