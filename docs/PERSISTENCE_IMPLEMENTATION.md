@@ -15,7 +15,7 @@ Android protege el directorio privado de cada aplicación. AppHub no debe supone
 |---|---|---|
 | Modelo `AndroidRuntimeBackup` | Implementado: propietario, aplicación, versión, sesión, tipo, receta, archivo, hash, tamaño y estado. | No aplicado a la app Base44 desplegada. |
 | RLS de respaldos/sesiones | Lectura por `owner_id`; escrituras solo con rol admin/servicio. | Requiere validación en el runtime Base44 de destino. |
-| `backup-lifecycle.js` | Implementado: saving/ready/failed, SHA-256, tamaño, referencia de receta, checks de propietario/aplicación/paquete. | Pruebas escritas; CI todavía sin resultado final. |
+| `backup-lifecycle.js` | Implementado: saving/ready/failed, SHA-256, tamaño, referencia de receta, checks de propietario/aplicación/paquete. | Cubierto por la suite CI aprobada. |
 | `runtime-persistence-service.js` | Implementado: metadatos de versión/paquete canónicos, reserva previa de guardado, registro seguro de errores, restauración desde receta y reserva positiva de minutos; intenta detener VM huérfana si falla la escritura. | Pruebas unitarias y de integración simulada; todavía no está conectado a una acción servidora de producción. |
 | Adaptador `gmsaas` | Implementado: argv sin shell, timeout, verificación de UUID/receta/imagen y búsqueda de receta única por API. | No probado con cuenta Genymotion real. |
 | Bridge REST + runner HTTPS | Implementado en `genymotion-persistence-bridge.server.js`; conecta cliente Genymotion, runner y adaptador de snapshots. | Requiere los tres secretos del entorno servidor y runner levantado. |
@@ -98,7 +98,7 @@ No se deben añadir al repositorio, a archivos `.env` versionados, a variables `
 - No hay prueba de que cada tipo de aplicación conserve su estado privado usando una receta/imagen de Genymotion. La verificación debe hacerse con un dato creado dentro de la APK, cerrar la instancia, restaurar una instancia nueva y leer ese dato.
 - `application_export` aún no genera ni importa un backup de datos automáticamente. Solo exige metadatos de archivo privado, tamaño y hash cuando un exportador real se conecte.
 - Google Drive no está conectado ni configurado.
-- La suite unitaria y lint/build ya pasaron en commits previos de esta rama; el último commit debe volver a pasar el workflow antes de cerrar la revisión. El resultado de CI nunca reemplaza la prueba real de Genymotion.
+- GitHub Actions aprobó instalación, 97/97 pruebas, ESLint y build en el commit `8fba25528edc988110e16f0be02d21f626a643c1` (run `53049889818`). Si cambia el código después de ese SHA, debe ejecutarse CI otra vez. El resultado de CI nunca reemplaza la prueba real de Genymotion.
 - Los esquemas de entidades están en GitHub, no aplicados al proyecto Base44 desplegado.
 
 ## Qué falta para declarar la fase 5 completada de extremo a extremo
