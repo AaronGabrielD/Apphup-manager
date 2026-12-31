@@ -225,8 +225,8 @@ export function createRuntimePersistenceService({
       if (provider.id !== backup.provider) {
         throw makeCodeError("BACKUP_PROVIDER_MISMATCH", "The backup belongs to a different provider.");
       }
-      if (!Number.isFinite(reservedMinutes) || reservedMinutes < 0 || !Number.isFinite(estimatedCostCents) || estimatedCostCents < 0) {
-        throw makeCodeError("INVALID_RESTORE_USAGE_RESERVATION", "A trusted non-negative usage reservation is required before restoring a device.");
+      if (!Number.isFinite(reservedMinutes) || reservedMinutes <= 0 || !Number.isFinite(estimatedCostCents) || estimatedCostCents < 0) {
+        throw makeCodeError("INVALID_RESTORE_USAGE_RESERVATION", "A trusted positive-minute usage reservation is required before restoring a device.");
       }
 
       const newSession = await sessionStore.create({
