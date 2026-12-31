@@ -197,6 +197,33 @@ test("rejects a non-binary Android manifest", () => {
   );
 });
 
+test("rejects a manifest whose ZIP CRC-32 does not match the central directory", () => {
+  const apk = makeApk();
+  const view = new DataView(apk.buffer, apk.byteOffset, apk.byteLength);
+  const decoder = new TextDecoder();
+  let changed = false;
+
+  for (let offset = 0; offset <= apk.byteLength - 46; offset += 1) {
+    if (view.getUint32(offset, true) !== 0x02014b50) continue;
+    const nameLength = view.getUint16(offset + 28, true);
+    const extraLength = view.getUint16(offset + 30, true);
+    const commentLength = view.getUint16(offset + 32, true);
+    const nameStart = offset + 46;
+    const name = decoder.decode(apk.subarray(nameStart, nameStart + nameLength));
+    if (name !== "AndroidManifest.xml") {
+      offset += 45 + nameLength + extraLength + commentLength;
+      continue;
+    }
+    write32(view, offset + 16, view.getUint32(offset + 16, true) ^ 1);
+    changed = true;
+    break;
+  }
+
+  assert.equal(changed, true, "the test archive must contain the Android manifest entry");
+  assert.throws(() => inspectApkBytes(apk, { fileName: "tampered.apk" }), {
+    code: "APK_CHECKSUM_MISMATCH",
+  });
+});
 test("rejects a manifest with an invalid package id", () => {
   const strings = [...STRINGS];
   strings[2] = "bad package";
