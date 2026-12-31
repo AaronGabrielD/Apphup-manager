@@ -5,6 +5,7 @@ import { createGenymotionPersistenceBridge } from "../../src/lib/runtime/provide
 
 const INSTANCE_UUID = "62ec330e-47d2-4a6b-939f-122718505329";
 const RECIPE_UUID = "b9cf7b2c-4d11-4777-97c7-29d3b5c68d59";
+const RESTORED_INSTANCE_UUID = "9bbf0e6e-0c93-46a8-b7dd-cf7b7a537c93";
 const API_TOKEN = "genymotion-private-api-token";
 const RUNNER_TOKEN = "r".repeat(48);
 
@@ -72,6 +73,13 @@ function createFixture({ recipeLookupFails = false } = {}) {
           results: [{ uuid: RECIPE_UUID, name: "AppHub backup" }],
         }), { status: 200, headers: { "content-type": "application/json" } });
       }
+      if (url.includes("/start-disposable")) {
+        return new Response(JSON.stringify({
+          uuid: RESTORED_INSTANCE_UUID,
+          state: "CREATING",
+          name: "apphub-restored-session",
+        }), { status: 201, headers: { "content-type": "application/json" } });
+      }
       throw new Error("unexpected integration-test request: " + url);
     },
   });
@@ -117,6 +125,22 @@ test("persists a session through owner-scoped Base44 stores, HTTPS runner and Ge
   assert.equal(fixture.requests[1].init.headers["x-api-token"], API_TOKEN);
   assert.equal(JSON.stringify(backup).includes(API_TOKEN), false);
   assert.equal(JSON.stringify(backup).includes(RUNNER_TOKEN), false);
+
+  const restored = await fixture.service.restoreSnapshot({
+    backupId: backup.id,
+    ownerId: "owner-1",
+    applicationId: "app-1",
+    reservedMinutes: 5,
+    estimatedCostCents: 0,
+  });
+  assert.equal(restored.providerSessionId, RESTORED_INSTANCE_UUID);
+  assert.equal(restored.session.version_id, "version-1");
+  assert.equal(restored.session.package_name, "com.example.persist");
+  assert.equal(restored.session.provider_recipe_uuid, RECIPE_UUID);
+  assert.equal(restored.session.state, "provisioning");
+  assert.equal(fixture.requests.length, 3);
+  assert.ok(fixture.requests[2].url.includes("/v1/recipes/" + RECIPE_UUID + "/start-disposable"));
+  assert.equal(fixture.requests[2].init.headers["x-api-token"], API_TOKEN);
 });
 
 test("records a stopped but unverified session when Genymotion recipe lookup fails", async () => {
