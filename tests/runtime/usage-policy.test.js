@@ -81,6 +81,17 @@ test("paid runtime must be explicitly enabled and remain under budget", () => {
   assert.deepEqual(blocked.reasons, ["BUDGET_LIMIT"]);
 });
 
+test("fails closed when the provider price is missing", () => {
+  const result = evaluateRuntimeStart({
+    requestedMinutes: 1,
+    activeSessions: 0,
+    monthlyUsedMinutes: 0,
+  });
+
+  assert.equal(result.allowed, false);
+  assert.ok(result.reasons.includes("INVALID_PROVIDER_PRICE"));
+  assert.equal(result.estimatedCostCents, null);
+});
 test("rejects invalid durations and provider prices", () => {
   const result = evaluateRuntimeStart({
     requestedMinutes: -1,
