@@ -22,7 +22,12 @@ function safeId(createId) {
   if (typeof value !== "string" || !value.trim() || value.length > 128) {
     throw makeCodeError("INVALID_BACKUP_ID", "A valid backup identifier could not be generated.");
   }
-  return value;
+  return value.trim();
+}
+
+function safeFailureCode(error, fallback) {
+  const candidate = typeof error?.code === "string" ? error.code : "";
+  return /^[A-Z0-9_]{1,64}$/.test(candidate) ? candidate : fallback;
 }
 
 /**
@@ -56,6 +61,12 @@ export function createRuntimePersistenceService({
       if (session.state !== "running") {
         throw makeCodeError("SESSION_NOT_RUNNING", "Only a running Android session can be saved.");
       }
+      if (versionId && versionId !== session.version_id) {
+        throw makeCodeError("SESSION_VERSION_MISMATCH", "The requested version does not match the Android session.");
+      }
+      if (packageName && packageName !== session.package_name) {
+        throw makeCodeError("SESSION_PACKAGE_MISMATCH", "The requested package does not match the Android session.");
+      }
       if (!provider || typeof provider.saveSessionState !== "function") {
         throw makeCodeError("PROVIDER_PERSISTENCE_UNAVAILABLE", "No verified snapshot adapter is configured. The session was not stopped.");
       }
@@ -63,18 +74,43 @@ export function createRuntimePersistenceService({
         throw makeCodeError("SESSION_PROVIDER_MISMATCH", "The session provider does not match the configured adapter.");
       }
 
+      // The session's persisted metadata is authoritative; caller-supplied values
+      // are only consistency checks and can never rewrite its version or package.
       const draft = createRuntimeBackupRecord({
         id: safeId(createId),
         owner_id: ownerId,
         application_id: applicationId,
-        version_id: versionId || session.version_id,
+        version_id: session.version_id,
         session_id: sessionId,
         provider: provider.id,
         backup_kind: "provider_recipe",
-        source_package_name: packageName || session.package_name,
+        source_package_name: session.package_name,
       }, now());
 
       const created = await backupStore.create(draft);
+
+      // Mark the session as stopping before invoking the paid provider operation.
+      // This is a best-effort duplicate-click guard; Base44 does not expose a
+      // compare-and-swap primitive, so it is not a distributed lock.
+      try {
+        await sessionStore.update(session.id, {
+          state: "stopping",
+          last_provider_state: "SAVE_REQUESTED",
+          updated_at: now(),
+        });
+      } catch {
+        try {
+          await backupStore.update(created.id, markRuntimeBackupFailed(
+            created,
+            { code: "SESSION_SAVE_LOCK_FAILED" },
+            now(),
+          ));
+        } catch {
+          throw makeCodeError("BACKUP_RECORD_SYNC_FAILED", "The save request could not be recorded safely.");
+        }
+        throw makeCodeError("SESSION_SAVE_LOCK_FAILED", "The session could not be reserved for saving. No provider operation was started.");
+      }
+
       let providerStopped = false;
       let ready;
       try {
@@ -97,23 +133,37 @@ export function createRuntimePersistenceService({
       } catch (error) {
         const failed = markRuntimeBackupFailed(created, error, now());
         let backupSyncError = null;
+        let sessionSyncError = null;
         try {
           await backupStore.update(created.id, failed);
         } catch (persistError) {
           backupSyncError = persistError;
         }
-        if (providerStopped || error?.instanceStopped === true) {
+
+        const instanceWasStopped = providerStopped || error?.instanceStopped === true;
+        try {
           await sessionStore.update(session.id, {
-            state: "stopped",
-            ended_at: now(),
-            last_provider_state: "SAVED_UNVERIFIED",
-            failure_code: error?.code || "BACKUP_RECIPE_UNVERIFIED",
+            state: instanceWasStopped ? "stopped" : "stopping",
+            ended_at: instanceWasStopped ? now() : undefined,
+            last_provider_state: instanceWasStopped
+              ? "SAVED_UNVERIFIED"
+              : "SAVE_FAILED_STATE_UNCONFIRMED",
+            failure_code: safeFailureCode(error, "BACKUP_RECIPE_UNVERIFIED"),
           });
+        } catch (persistError) {
+          sessionSyncError = persistError;
         }
+
         if (backupSyncError) {
           throw makeCodeError(
             "BACKUP_RECORD_SYNC_FAILED",
             "The provider operation failed and the backup record could not be synchronized.",
+          );
+        }
+        if (sessionSyncError) {
+          throw makeCodeError(
+            "BACKUP_SESSION_SYNC_FAILED",
+            "The backup failed and the session state could not be synchronized. Check the provider before retrying.",
           );
         }
         throw error;
@@ -147,7 +197,25 @@ export function createRuntimePersistenceService({
     } = {}) {
       const backup = await backupStore.get(backupId);
       if (!backup) throw makeCodeError("BACKUP_NOT_FOUND", "The Android backup was not found.");
-      const source = assertRuntimeBackupRestorable(backup, { ownerId, applicationId, packageName });
+
+      const sourcePackageName = backup.source_package_name;
+      if (typeof sourcePackageName !== "string" || !sourcePackageName.trim()) {
+        throw makeCodeError("BACKUP_PACKAGE_MISSING", "The saved backup has no verified Android package metadata.");
+      }
+      if (packageName && packageName !== sourcePackageName) {
+        throw makeCodeError("BACKUP_PACKAGE_MISMATCH", "The Android package does not match this backup.");
+      }
+      if (typeof backup.version_id !== "string" || !backup.version_id.trim()) {
+        throw makeCodeError("BACKUP_VERSION_MISSING", "The saved backup has no associated application version.");
+      }
+
+      // Backup metadata is the source of truth; the browser cannot choose the
+      // package name or version to associate with a restored device.
+      const source = assertRuntimeBackupRestorable(backup, {
+        ownerId,
+        applicationId,
+        packageName: sourcePackageName,
+      });
       if (source.kind !== "provider_recipe") {
         throw makeCodeError("BACKUP_RESTORE_ADAPTER_UNAVAILABLE", "This backup format has no configured Android restore adapter.");
       }
@@ -165,7 +233,7 @@ export function createRuntimePersistenceService({
         owner_id: ownerId,
         application_id: applicationId,
         version_id: backup.version_id,
-        package_name: packageName,
+        package_name: sourcePackageName,
         provider: backup.provider,
         provider_recipe_uuid: source.recipeUuid,
         state: "provisioning",
@@ -187,7 +255,7 @@ export function createRuntimePersistenceService({
           throw makeCodeError("RESTORE_PROVIDER_INVALID_RESPONSE", "The provider did not return a valid Android instance.");
         }
       } catch (error) {
-        const failureCode = /^[A-Z0-9_]{1,64}$/.test(error?.code || "") ? error.code : "RESTORE_PROVIDER_FAILED";
+        const failureCode = safeFailureCode(error, "RESTORE_PROVIDER_FAILED");
         await sessionStore.update(newSession.id, {
           state: "failed",
           failure_code: failureCode,
