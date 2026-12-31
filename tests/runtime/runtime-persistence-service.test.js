@@ -96,6 +96,34 @@ test("fails closed when no verified save adapter is configured", async () => {
   assert.equal(calls.length, 0);
 });
 
+test("does not start the provider when the session cannot be reserved for saving", async () => {
+  const state = setup();
+  let providerCalls = 0;
+  const service = createRuntimePersistenceService({
+    provider: {
+      id: "genymotion-saas",
+      saveSessionState: async () => { providerCalls += 1; return {}; },
+    },
+    backupStore: {
+      create: async (record) => { state.backups.set(record.id, record); return record; },
+      get: async (id) => state.backups.get(id) || null,
+      update: async (id, record) => { state.backups.set(id, record); return record; },
+    },
+    sessionStore: {
+      get: async (id) => state.sessions.get(id) || null,
+      create: async (record) => { const created = { id: "s2", ...record }; state.sessions.set(created.id, created); return created; },
+      update: async () => { throw new Error("database write rejected"); },
+    },
+    createId: () => "unreserved-backup",
+  });
+
+  await assert.rejects(() => service.saveSessionSnapshot({
+    sessionId: "s1", ownerId: "u1", applicationId: "a1",
+    recipeName: "Backup", osImageName: "Image",
+  }), { code: "SESSION_SAVE_LOCK_FAILED" });
+  assert.equal(state.backups.get("unreserved-backup").status, "failed");
+  assert.equal(providerCalls, 0);
+});
 test("keeps the session locked when provider save outcome is uncertain", async () => {
   const state = setup();
   let providerCalls = 0;
@@ -145,11 +173,13 @@ test("restores only an owner-scoped ready matching recipe", async () => {
   });
   const restored = await service.restoreSnapshot({
     backupId: "b1", ownerId: "u1", applicationId: "a1",
-    packageName: "com.example.test", reservedMinutes: 5, estimatedCostCents: 0,
+    reservedMinutes: 5, estimatedCostCents: 0,
   });
   assert.equal(restored.providerSessionId, INSTANCE);
   assert.equal(restored.session.id, "s2");
   assert.equal(restored.session.state, "provisioning");
+  assert.equal(restored.session.version_id, "v1");
+  assert.equal(restored.session.package_name, "com.example.test");
   assert.equal(restored.session.provider_session_id, INSTANCE);
   assert.equal(restored.session.provider_recipe_uuid, RECIPE);
   assert.deepEqual(calls[0], ["restore", { recipeUuid: RECIPE, sessionId: "s2" }]);
