@@ -50,6 +50,7 @@ export function evaluateRuntimeStart({
   requestedMinutes,
   activeSessions,
   monthlyUsedMinutes,
+  monthlyUsedCents,
   pricePerMinuteCents,
   policy = DEFAULT_RUNTIME_POLICY,
 }) {
@@ -65,6 +66,10 @@ export function evaluateRuntimeStart({
 
   if (!isFiniteNonNegative(monthlyUsedMinutes)) {
     reasons.push("INVALID_MONTHLY_USAGE");
+  }
+
+  if (!isFiniteNonNegative(monthlyUsedCents)) {
+    reasons.push("INVALID_MONTHLY_SPEND");
   }
 
   if (!isFiniteNonNegative(pricePerMinuteCents)) {
@@ -96,7 +101,7 @@ export function evaluateRuntimeStart({
     reasons.push("PAID_USAGE_DISABLED");
   }
 
-  if (estimatedCostCents > policy.monthlyBudgetCents) {
+  if (monthlyUsedCents + estimatedCostCents > policy.monthlyBudgetCents) {
     reasons.push("BUDGET_LIMIT");
   }
 
