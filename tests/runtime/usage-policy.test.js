@@ -58,6 +58,7 @@ test("paid runtime must be explicitly enabled and remain under budget", () => {
     ...DEFAULT_RUNTIME_POLICY,
     paidUsageEnabled: true,
     monthlyBudgetCents: 100,
+    maxSessionMinutes: 30,
   };
 
   const allowed = evaluateRuntimeStart({
