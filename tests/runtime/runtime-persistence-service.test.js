@@ -185,6 +185,20 @@ test("restores only an owner-scoped ready matching recipe", async () => {
   assert.deepEqual(calls[0], ["restore", { recipeUuid: RECIPE, sessionId: "s2" }]);
 });
 
+test("requires positive reserved minutes before creating a restored device", async () => {
+  const { service, backups, sessions, calls } = setup();
+  backups.set("b1", {
+    id: "b1", owner_id: "u1", application_id: "a1", version_id: "v1",
+    provider: "genymotion-saas", backup_kind: "provider_recipe", status: "ready",
+    source_package_name: "com.example.test", recipe_uuid: RECIPE,
+  });
+  await assert.rejects(() => service.restoreSnapshot({
+    backupId: "b1", ownerId: "u1", applicationId: "a1",
+    reservedMinutes: 0, estimatedCostCents: 0,
+  }), { code: "INVALID_RESTORE_USAGE_RESERVATION" });
+  assert.equal(sessions.size, 1);
+  assert.equal(calls.length, 0);
+});
 test("blocks cross-owner and cross-package restores before contacting provider", async () => {
   const { service, backups, calls } = setup();
   backups.set("b1", {
