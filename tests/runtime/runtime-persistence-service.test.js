@@ -96,6 +96,46 @@ test("fails closed when no verified save adapter is configured", async () => {
   assert.equal(calls.length, 0);
 });
 
+test("keeps the session locked when provider save outcome is uncertain", async () => {
+  const state = setup();
+  let providerCalls = 0;
+  const service = createRuntimePersistenceService({
+    provider: {
+      id: "genymotion-saas",
+      saveSessionState: async () => {
+        providerCalls += 1;
+        throw Object.assign(new Error("provider request interrupted"), { code: "PROVIDER_UNAVAILABLE" });
+      },
+    },
+    backupStore: {
+      create: async (record) => { state.backups.set(record.id, record); return record; },
+      get: async (id) => state.backups.get(id) || null,
+      update: async (id, record) => { state.backups.set(id, record); return record; },
+    },
+    sessionStore: {
+      get: async (id) => state.sessions.get(id) || null,
+      create: async (record) => { const created = { id: "s2", ...record }; state.sessions.set(created.id, created); return created; },
+      update: async (id, patch) => {
+        const next = { ...state.sessions.get(id), ...patch };
+        state.sessions.set(id, next);
+        return next;
+      },
+    },
+    createId: () => "uncertain-backup",
+  });
+
+  const input = {
+    sessionId: "s1", ownerId: "u1", applicationId: "a1",
+    packageName: "com.example.test", recipeName: "Backup", osImageName: "Image",
+  };
+  await assert.rejects(() => service.saveSessionSnapshot(input), { code: "PROVIDER_UNAVAILABLE" });
+  assert.equal(state.sessions.get("s1").state, "stopping");
+  assert.equal(state.sessions.get("s1").last_provider_state, "SAVE_FAILED_STATE_UNCONFIRMED");
+  assert.equal(state.backups.get("uncertain-backup").status, "failed");
+
+  await assert.rejects(() => service.saveSessionSnapshot(input), { code: "SESSION_NOT_RUNNING" });
+  assert.equal(providerCalls, 1, "an uncertain provider request must not be blindly repeated");
+});
 test("restores only an owner-scoped ready matching recipe", async () => {
   const { service, backups, calls } = setup();
   backups.set("b1", {
