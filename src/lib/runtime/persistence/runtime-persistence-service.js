@@ -96,7 +96,6 @@ export function createRuntimePersistenceService({
         await sessionStore.update(session.id, {
           state: "stopping",
           last_provider_state: "SAVE_REQUESTED",
-          updated_at: now(),
         });
       } catch {
         try {
