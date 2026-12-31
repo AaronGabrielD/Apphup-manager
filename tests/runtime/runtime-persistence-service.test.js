@@ -17,7 +17,7 @@ function setup({ snapshotEnabled = true } = {}) {
     id: "genymotion-saas",
     ...(snapshotEnabled ? {
       saveSessionState: async (instance, target) => {
-        calls.push(["save", instance, target]);
+        calls.push(["save", instance, target, sessions.get("s1").state]);
         return { saved: true, instanceStopped: true, recipeUuid: RECIPE,
           recipeName: target.newRecipeName, osImageName: target.newOsImageName };
       },
@@ -61,6 +61,7 @@ test("saves a verified recipe snapshot then marks the device stopped", async () 
   assert.equal(sessions.get("s1").state, "stopped");
   assert.equal(sessions.get("s1").saved_backup_id, "backup-1");
   assert.equal(calls[0][0], "save");
+  assert.equal(calls[0][3], "stopping", "the session must be marked as stopping before the provider call");
 });
 
 test("does not invoke provider for a session belonging to another owner", async () => {
@@ -72,6 +73,19 @@ test("does not invoke provider for a session belonging to another owner", async 
   assert.equal(calls.length, 0);
 });
 
+test("rejects caller-supplied version or package metadata that differs from the session", async () => {
+  const { service, backups, calls } = setup();
+  await assert.rejects(() => service.saveSessionSnapshot({
+    sessionId: "s1", ownerId: "u1", applicationId: "a1", versionId: "v2",
+    packageName: "com.example.test", recipeName: "Backup", osImageName: "Image",
+  }), { code: "SESSION_VERSION_MISMATCH" });
+  await assert.rejects(() => service.saveSessionSnapshot({
+    sessionId: "s1", ownerId: "u1", applicationId: "a1", versionId: "v1",
+    packageName: "com.other.app", recipeName: "Backup", osImageName: "Image",
+  }), { code: "SESSION_PACKAGE_MISMATCH" });
+  assert.equal(backups.size, 0);
+  assert.equal(calls.length, 0);
+});
 test("fails closed when no verified save adapter is configured", async () => {
   const { service, backups, calls } = setup({ snapshotEnabled: false });
   await assert.rejects(() => service.saveSessionSnapshot({
@@ -180,7 +194,13 @@ test("keeps a ready snapshot if the separate session status update fails", async
         state.sessions.set(created.id, created);
         return created;
       },
-      update: async () => { throw new Error("session store unavailable"); },
+      update: async (id, patch) => {
+        state.sessionUpdateCalls = (state.sessionUpdateCalls || 0) + 1;
+        if (state.sessionUpdateCalls === 2) throw new Error("session store unavailable");
+        const next = { ...state.sessions.get(id), ...patch };
+        state.sessions.set(id, next);
+        return next;
+      },
     },
     createId: () => "ready-backup",
   });
