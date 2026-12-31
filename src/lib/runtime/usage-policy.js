@@ -50,7 +50,7 @@ export function evaluateRuntimeStart({
   requestedMinutes,
   activeSessions,
   monthlyUsedMinutes,
-  pricePerMinuteCents = 0,
+  pricePerMinuteCents,
   policy = DEFAULT_RUNTIME_POLICY,
 }) {
   const reasons = validatePolicy(policy);
