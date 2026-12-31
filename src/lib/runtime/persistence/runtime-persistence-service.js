@@ -144,7 +144,7 @@ export function createRuntimePersistenceService({
         try {
           await sessionStore.update(session.id, {
             state: instanceWasStopped ? "stopped" : "stopping",
-            ended_at: instanceWasStopped ? now() : undefined,
+            ...(instanceWasStopped ? { ended_at: now() } : {}),
             last_provider_state: instanceWasStopped
               ? "SAVED_UNVERIFIED"
               : "SAVE_FAILED_STATE_UNCONFIRMED",
@@ -202,6 +202,12 @@ export function createRuntimePersistenceService({
       if (typeof sourcePackageName !== "string" || !sourcePackageName.trim()) {
         throw makeCodeError("BACKUP_PACKAGE_MISSING", "The saved backup has no verified Android package metadata.");
       }
+      // Validate ownership and backup readiness before inspecting other metadata.
+      const source = assertRuntimeBackupRestorable(backup, {
+        ownerId,
+        applicationId,
+        packageName: sourcePackageName,
+      });
       if (packageName && packageName !== sourcePackageName) {
         throw makeCodeError("BACKUP_PACKAGE_MISMATCH", "The Android package does not match this backup.");
       }
@@ -211,11 +217,6 @@ export function createRuntimePersistenceService({
 
       // Backup metadata is the source of truth; the browser cannot choose the
       // package name or version to associate with a restored device.
-      const source = assertRuntimeBackupRestorable(backup, {
-        ownerId,
-        applicationId,
-        packageName: sourcePackageName,
-      });
       if (source.kind !== "provider_recipe") {
         throw makeCodeError("BACKUP_RESTORE_ADAPTER_UNAVAILABLE", "This backup format has no configured Android restore adapter.");
       }
