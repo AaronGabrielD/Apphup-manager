@@ -8,7 +8,10 @@
     "build": "vite build",
     "lint": "eslint . --quiet",
     "lint:fix": "eslint . --fix",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "node --test tests/apk/*.test.js tests/runtime/*.test.js tools/genymotion-backup-runner/*.test.js",
+    "runner:genymotion": "npm --prefix tools/genymotion-backup-runner start",
+    "runner:test": "npm --prefix tools/genymotion-backup-runner test"
   },
   "dependencies": {
     "@base44/sdk": "^0.8.75",
@@ -80,7 +83,9 @@
     "tailwindcss-animate": "^1.0.7",
     "three": "^0.171.0",
     "vaul": "^1.1.2",
-    "zod": "~4.6.7"
+    "zod": "~4.6.7",
+    "@genymotion/device-web-player": "4.3.2",
+    "fflate": "0.8.4"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "^1.54.6",

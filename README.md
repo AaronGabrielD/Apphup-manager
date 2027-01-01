@@ -6,11 +6,12 @@ AppHub Manager es el punto de partida para una plataforma web que organiza build
 
 La instantánea actual proviene del proyecto previo de Base44. Contiene una aplicación TanStack Start/React para registrar apps, versiones, espacios, miembros y archivos privados. Esos flujos aún necesitan pruebas de extremo a extremo.
 
-**Todavía no hay ejecución Android remota implementada.** No se ha integrado un proveedor de emulación, no existe visor WebRTC funcional, ni instalación/arranque remoto ni persistencia Android demostrada. No confundas guardar un APK con ejecutarlo.
+**La ejecución Android remota todavía no está operativa de extremo a extremo.** La rama de trabajo contiene el contrato de proveedor Genymotion, el componente Web Player, el validador de APK y la base del ciclo de persistencia, pero no existe una sesión Android real probada, ni instalación automática desde la biblioteca, ni prueba de restauración de datos de usuario. No confundas guardar un APK con ejecutarlo.
 
 Consulta:
 - [Auditoría técnica](docs/PROJECT_AUDIT.md)
 - [Arquitectura Android remota](docs/ANDROID_RUNTIME_ARCHITECTURE.md)
+- [Implementación de persistencia — fase 5](docs/PERSISTENCE_IMPLEMENTATION.md)
 
 ## Stack de la instantánea
 
@@ -35,7 +36,7 @@ npm test
 npm run build
 ```
 
-El workflow de GitHub Actions ejecuta las mismas validaciones al hacer push a `main` o `develop`, y al abrir pull requests hacia `main`.
+El workflow de GitHub Actions ejecuta las mismas validaciones al hacer push a `main`, `develop` o `feature/**`, y al abrir pull requests hacia `main` o `develop`.
 
 ## Estrategia de ramas
 

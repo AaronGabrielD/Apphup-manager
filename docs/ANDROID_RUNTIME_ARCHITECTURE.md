@@ -106,7 +106,7 @@ Ventajas:
 
 Límites:
 - El API REST crea instancias desechables. Al detenerlas se destruyen y las modificaciones se pierden salvo que se guarden mediante el flujo de recetas.
-- El API SaaS ahora documenta directamente `POST /v1/instances/{uuid}/save`, que exporta los datos de la instancia para hacerlos persistir después de detenerla. `action=SAVE` actualiza una receta personalizada propia; si se parte de una imagen oficial crea una imagen personalizada. `action=SAVE_AS` crea receta e imagen personalizadas nuevas. La operación devuelve 204 al completar, y puede responder 403, 404 o 500. Por tanto, el backend no necesita invocar el CLI solo para guardar; aún debe comprobar la pertenencia/propiedad de la receta y tratar la operación como costosa y de larga duración.
+- La API REST pública actual no expone un endpoint `/save` para crear snapshots. El guardado documentado se realiza mediante el CLI `gmsaas instances saveas`; crea una imagen y receta personalizadas y detiene la instancia. Después, AppHub debe verificar la receta en el catálogo REST antes de considerarla restaurable.
 - El precio Pay-As-You-Go publicado actualmente es US$0,06 por minuto de dispositivo activo y el método predeterminado de pago es tarjeta. Una hora completa activa equivale a US$3,60. No es una opción de uso gratuito continuo. No activar sin aprobación del propietario.
 - La prueba individual publicada ofrece 60 minutos y hasta dos dispositivos simultáneos, mediante solicitud previa.
 - El flujo de guardado es manual en la documentación; el backend necesitaría orquestarlo (por ejemplo, un worker con `gmsaas instances save/saveas`) y validar qué datos de la app se conservan.
@@ -119,7 +119,7 @@ Un runtime Android autogestionado puede reducir el coste por minuto del proveedo
 
 ## 5. Decisión provisional
 
-**Candidato principal para el primer PoC: Genymotion SaaS + device-web-player.** La documentación confirma API SaaS, endpoint de inicio/detención, URL WebRTC, token de acceso acotado, carga de APK desde el reproductor, e endpoint REST para guardar instancias como recetas. No se declara seleccionado para producción hasta validar una sesión real y su persistencia. Appetize permanece como alternativa de comparación, pero su Free limita sesión a 3 minutos y no deja claras en la tabla pública las prestaciones de embed/API incluidas. Primero se implementa el contrato neutral y se verifica el flujo real con una prueba técnica:
+**Candidato principal para el primer PoC: Genymotion SaaS + device-web-player.** La documentación confirma API SaaS, endpoints de inicio/detención, URL WebRTC, token de acceso acotado y carga de APK desde el reproductor. El guardado se realiza mediante el CLI `gmsaas` y no mediante un endpoint REST de snapshot. No se declara seleccionado para producción hasta validar una sesión real y su persistencia. Appetize permanece como alternativa de comparación, pero su Free limita sesión a 3 minutos y no deja claras en la tabla pública las prestaciones de embed/API incluidas. Primero se implementa el contrato neutral y se verifica el flujo real con una prueba técnica:
 
 | Criterio | Prueba necesaria |
 |---|---|
@@ -189,7 +189,7 @@ Las URLs temporales de streaming, ADB, subida y descarga se tratarán como secre
 
 ### Fase 5 — persistencia
 - Crear un dato de prueba en la aplicación Android.
-- Llamar al endpoint REST `POST /v1/instances/{uuid}/save` con `SAVE_AS` o `SAVE` según propiedad de receta e imagen.
+- Ejecutar `gmsaas instances saveas <instance_uuid> --osimage-name <image_name> --recipe-name <recipe_name>` en un runner de confianza. Verificar la instancia, código de salida, nombres y existencia de una única receta creada mediante la API REST.
 - Comprobar que la instancia se detiene/guarda y la receta personalizada queda disponible.
 - Iniciar otra instancia desde la receta guardada.
 - Abrir la app y verificar que el dato privado de prueba sigue presente.
@@ -216,7 +216,7 @@ Base oficial: https://developer.genymotion.com/saas/
 - **Crear instancia desechable:** `POST /v1/recipes/{uuid}/start-disposable`, cuerpo mínimo `{ instance_name, timeouts }`. Devuelve inicialmente estado `CREATING`; el backend debe consultar hasta que la instancia esté lista. El `timeouts.inactivity` reemplaza a `stop_when_inactive` (deprecated).
 - **Obtener estado y endpoints:** `GET /v1/instances/{uuid}`. La respuesta incluye `state`, `adb_url`, `file_upload_url`, `webrtc_url`, `recipe_uuid` y `timeouts`.
 - **Token temporal WebRTC:** `POST /v1/instances/access-token` con `{ instance_uuid }`; devuelve `access_token`. El API token maestro no se entrega al navegador.
-- **Guardar estado:** `POST /v1/instances/{uuid}/save`, cuerpo `{ action: "SAVE" | "SAVE_AS", new_recipe_name?, new_os_image_name? }`. La API describe la operación como exportar los datos de la instancia para que persistan tras detenerla; devuelve 204 al completar.
+- **Guardar estado:** no hay una ruta REST `/save` en la API pública actual. El comando documentado es `gmsaas instances saveas <instance_uuid> --osimage-name <image_name> --recipe-name <recipe_name>`. El CLI devuelve JSON con `instance_uuid`, `recipe_name`, `osimage_name` y `exit_code`; el guardado detiene la instancia. Después se verifica la receta personalizada con `GET /v3/recipes/`.
 - **Detener:** `POST /v1/instances/{uuid}/stop-disposable`; la instancia entra en `STOPPING` y se destruye.
 - **Instalar APK:** la documentación SaaS permite subir .apk por el File Upload widget o por ADB. El widget del Web Player instala automáticamente un APK soltado/seleccionado por el usuario; para instalar desde el APK privado previamente cargado al catálogo se debe usar el flujo seguro de descarga y subida ya sea desde la interfaz o mediante un transporte de servidor que todavía necesita prueba.
 
@@ -225,3 +225,33 @@ Fuentes de referencia para este contrato:
 - Despliegue APK: https://docs.genymotion.com/usage/saas/deploy_apps/
 - Reproductor WebRTC: https://github.com/Genymobile/genymotion-device-web-player
 - Precios: https://docs.genymotion.com/usage/saas/pricing/
+
+---
+
+## 12. Estado de implementación y persistencia (30 de diciembre de 2026)
+
+La rama `feature/runtime-core` contiene implementación parcial de las fases 2–5. El estado exacto, componentes y dependencias pendientes se describe en [PERSISTENCE_IMPLEMENTATION.md](./PERSISTENCE_IMPLEMENTATION.md).
+
+### Corrección del contrato de guardado
+
+Las instancias SaaS desechables pierden las modificaciones de la sesión al detenerse si antes no se guardó una imagen/receta. La API REST permite listar recetas y controlar el ciclo de vida, pero la documentación actual no expone el supuesto endpoint `POST /v1/instances/{uuid}/save`. El guardado se realiza mediante el CLI `gmsaas instances saveas`. La documentación oficial del CLI confirma el comando, sus argumentos, el formato JSON y el uso de `GENYMOTION_API_TOKEN`; el catálogo REST se usa luego para comprobar que la receta creada existe. Referencias: [API pública SaaS](https://developer.genymotion.com/saas/), [CLI gmsaas](https://docs.genymotion.com/tools/saas/gmsaas/).
+
+### Implementado en código
+
+- Núcleo de sesión, contrato neutral de proveedor, errores y política de uso.
+- Inspector estructural de APK y metadatos de manifiesto.
+- Cliente REST de Genymotion, adaptador y wrapper del Web Player.
+- Entidades `AndroidRuntimeSession` y `AndroidRuntimeBackup` con `owner_id`, lectura restringida al propietario y escrituras administrativas/de servicio.
+- Ciclo de vida de respaldos con validación de paquete, aplicación, propietario, tipo de copia, referencia de receta y hash/tamaño en exportaciones.
+- Runner local de `gmsaas`, limitado a `saveas`, autenticado y sin shell.
+- Cliente HTTPS del runner, composición del bridge REST/CLI y stores Base44 con filtro explícito por propietario.
+- Servicio de guardado/restauración: registra el snapshot y crea una sesión nueva al restaurar; intenta detener una VM si falla la persistencia del UUID.
+- Consulta autenticada del historial y panel de respaldos de solo lectura.
+
+### No verificado / bloqueado
+
+No hay cuenta/token Genymotion, runner configurado, instancia SaaS ni APK real de prueba. Guardado/restauración permanecen deshabilitados desde el servidor. No se verificó que los datos privados de una aplicación concreta sobrevivan al ciclo real saveas/restore. La instalación automática desde la biblioteca privada y el inicio de la app necesitan completar el puente de dispositivo de la fase 4. Google Drive no está conectado. Los esquemas no se han aplicado a la aplicación Base44 desplegada. Los tests no se consideran aprobados mientras Actions no termine.
+
+La tarifa pública Pay-As-You-Go consultada el 30 de diciembre de 2026 es de US$0,06 por minuto por dispositivo activo; Genymotion anuncia además una prueba de 60 minutos bajo solicitud. No se ha iniciado dispositivo ni se ha generado consumo. Antes de cualquier prueba real, confirmar las condiciones de facturación y obtener autorización explícita.
+
+Las fases 6 y 7 quedan fuera de este alcance. No se ha modificado ni desplegado la app Base44 de producción y CloudNode permanece intacto.
