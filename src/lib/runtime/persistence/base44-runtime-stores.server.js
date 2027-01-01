@@ -29,6 +29,15 @@ function createOwnerScopedEntityStore(entity, ownerId, name) {
       return entity.create({ ...data, owner_id: ownerId });
     },
     get,
+    async listRecent(limit = 501) {
+      if (!Number.isInteger(limit) || limit < 1 || limit > 1000) {
+        const error = new TypeError("A valid runtime history limit is required.");
+        error.code = "INVALID_RUNTIME_STORE_INPUT";
+        throw error;
+      }
+      // This query is always owner-scoped before service-role access is used.
+      return entity.filter({ owner_id: ownerId }, "-created_date", limit, 0);
+    },
     async update(id, patch) {
       const recordId = requiredId(id, "id");
       const existing = await get(recordId);

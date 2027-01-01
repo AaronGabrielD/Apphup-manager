@@ -1,7 +1,7 @@
 # Implementación de persistencia Android — fase 5
 
-**Fecha de revisión:** 31 de diciembre de 2026
-**Estado:** flujo de persistencia integrado y validado con proveedor simulado; cierre real aún bloqueado por la configuración externa, las acciones servidoras y la prueba de datos privados con una APK real.
+**Fecha de revisión:** 1 de enero de 2027
+**Estado:** componentes de persistencia y política de autorización probados (113/113 tests); conexión de acciones servidoras y validación con Genymotion real aún pendientes.
 
 ## Qué significa conservar datos
 
@@ -14,15 +14,16 @@ Android protege el directorio privado de cada aplicación. AppHub no debe supone
 | Componente | Estado de código | Límite de verificación |
 |---|---|---|
 | Modelo `AndroidRuntimeBackup` | Implementado: propietario, aplicación, versión, sesión, tipo, receta, archivo, hash, tamaño y estado. | No aplicado a la app Base44 desplegada. |
-| RLS de respaldos/sesiones | Lectura por `owner_id`; escrituras solo con rol admin/servicio. | Requiere validación en el runtime Base44 de destino. |
+| RLS de respaldos/sesiones | Lectura por `owner_id`; escrituras solo con rol admin/servicio. | Aplicado en la app Base44 de pruebas y revisado por lectura de esquemas; no aplicado a producción. |
 | `backup-lifecycle.js` | Implementado: saving/ready/failed, SHA-256, tamaño, referencia de receta, checks de propietario/aplicación/paquete. | Cubierto por la suite CI aprobada. |
 | `runtime-persistence-service.js` | Implementado: metadatos de versión/paquete canónicos, reserva previa de guardado, registro seguro de errores, restauración desde receta y reserva positiva de minutos; intenta detener VM huérfana si falla la escritura. | Pruebas unitarias y de integración simulada; todavía no está conectado a una acción servidora de producción. |
 | Adaptador `gmsaas` | Implementado: argv sin shell, timeout, verificación de UUID/receta/imagen y búsqueda de receta única por API. | No probado con cuenta Genymotion real. |
 | Bridge REST + runner HTTPS | Implementado en `genymotion-persistence-bridge.server.js`; conecta cliente Genymotion, runner y adaptador de snapshots. | Requiere los tres secretos del entorno servidor y runner levantado. |
-| Stores Base44 | Implementado: `base44-runtime-stores.server.js` y `base44-runtime-persistence.server.js`; consultas y escrituras ligadas a `owner_id`. | Probados con entidades simuladas; falta validar en un entorno Base44 no productivo. |
+| Stores Base44 | Implementado: `base44-runtime-stores.server.js` y `base44-runtime-persistence.server.js`; lecturas de historial y escrituras ligadas a `owner_id`. | Suite automatizada con entidades simuladas; esquemas/RLS verificados en la app Base44 de pruebas. Falta probar operaciones reales con Genymotion. |
 | Runner local | Implementado bajo `tools/genymotion-backup-runner`; token Bearer, localhost, sin CORS, operación única, payload limitado y sin comandos arbitrarios. | No instalado ni conectado mediante túnel. |
 | Prueba integrada de persistencia | Implementada en `tests/runtime/runtime-persistence-integration.test.js`: recorre stores, servicio, runner HTTPS simulado, verificación REST de receta y restauración a nueva sesión. | Respuestas externas simuladas; no crea VM ni demuestra que datos privados sobrevivan. |
-| Historial en UI | Implementado como consulta autenticada y panel solo lectura para el propietario. | No publicado ni ejecutado en Base44. |
+| Historial en UI | Implementado como consulta autenticada y panel solo lectura para el propietario. | Visible en la vista previa de la app Base44 de pruebas; no publicado. |
+| Autorización de restauración | `runtime-action-policy.js` + `runtime-action-service.js`: precio y gasto calculados en servidor, duración limitada, concurrencia y presupuesto mensual; falla cerrado si falta historial o configuración. | Unit tests; aún no conectado a `server-fns.js` porque no hay secretos configurados en el entorno de pruebas. |
 | Exportación propia de la aplicación | Validación de metadatos (URI privada, tamaño y SHA-256) implementada. | Falta un flujo real de export/import específico de la APK. |
 | Google Drive | No integrado. | No hay OAuth ni conexión de Drive configurada. |
 
@@ -98,19 +99,46 @@ No se deben añadir al repositorio, a archivos `.env` versionados, a variables `
 - No hay prueba de que cada tipo de aplicación conserve su estado privado usando una receta/imagen de Genymotion. La verificación debe hacerse con un dato creado dentro de la APK, cerrar la instancia, restaurar una instancia nueva y leer ese dato.
 - `application_export` aún no genera ni importa un backup de datos automáticamente. Solo exige metadatos de archivo privado, tamaño y hash cuando un exportador real se conecte.
 - Google Drive no está conectado ni configurado.
-- GitHub Actions aprobó instalación, 97/97 pruebas, ESLint y build en el commit `8fba25528edc988110e16f0be02d21f626a643c1` (run `53049889818`). Si cambia el código después de ese SHA, debe ejecutarse CI otra vez. El resultado de CI nunca reemplaza la prueba real de Genymotion.
-- Los esquemas de entidades están en GitHub, no aplicados al proyecto Base44 desplegado.
+- La app Base44 de pruebas ejecuta actualmente 113/113 pruebas, ESLint y build correctamente. La copia local BCD también pasa 113/113 pruebas con Node.js; el `npm install` local quedó lento/incompleto, por lo que ESLint/build se han verificado en Base44.
+- GitHub Actions sigue reflejando el head anterior de 97/97 pruebas; los cambios más recientes aún no están en el PR y necesitan CI nuevo después de sincronizarlos.
+- Los esquemas de `AndroidRuntimeSession` y `AndroidRuntimeBackup` y sus reglas RLS están aplicados en la app Base44 de pruebas. No se ha cambiado ni publicado la app Base44 original.
 
 ## Qué falta para declarar la fase 5 completada de extremo a extremo
 
 - [ ] Configurar Genymotion y runner local sin exponer tokens.
-- [ ] Aplicar las entidades/RLS en un entorno de prueba de Base44, no producción.
-- [ ] Añadir las acciones servidoras autenticadas de guardado/restauración; actualmente `server-fns.js` solo ofrece historial y consulta de capacidades.
-- [ ] Configurar los tres secretos en el entorno de prueba y conectar el runner local mediante HTTPS. No poner tokens en GitHub ni en el navegador.
+- [x] Aplicar y revisar las entidades/RLS en la app Base44 de pruebas, no producción.
+- [ ] Conectar `runtime-action-service.js` a acciones servidoras autenticadas; `server-fns.js` aún ofrece historial y consulta de capacidades.
+- [ ] Configurar secretos en el entorno de prueba y conectar el runner local mediante HTTPS. No poner tokens en GitHub ni en el navegador.
 - [ ] Crear una sesión con una APK real y un dato persistente de prueba.
 - [ ] Guardar la receta, confirmar la sesión detenida y ver el respaldo `ready` en el historial.
 - [ ] Crear una nueva instancia desde esa receta y comprobar el dato dentro de la app.
 - [ ] Probar al menos un caso de error y confirmar que no se reporta una copia restaurable.
-- [ ] Obtener CI verde en GitHub Actions.
+- [ ] Obtener CI verde en GitHub Actions para el commit actualizado.
 
-**Conclusión:** la parte de software de persistencia está implementada y dispone de una prueba integrada simulada. La fase 5 aún no puede declararse oficialmente terminada: faltan las acciones servidoras conectadas, el entorno externo configurado y la prueba real de guardado/restauración que demuestre que un dato privado de la APK sobrevive en una instancia nueva.
+**Conclusión:** la política de autorización y el servicio de acciones están implementados y probados; el servicio evita confiar en valores de coste enviados por el cliente. La fase 5 aún no puede declararse oficialmente terminada: las funciones de servidor no están conectadas, el entorno externo no está configurado y falta la prueba real de guardado/restauración que demuestre que un dato privado de la APK sobrevive en una instancia nueva.
+
+## Política de autorización de runtime (preparada, pendiente de conexión)
+
+`src/lib/runtime/persistence/runtime-action-policy.js` contiene la política server-side para habilitar restauraciones únicamente cuando se cumplan todas estas condiciones:
+
+- Están presentes los secretos del proveedor y del runner, y la URL del runner usa HTTPS.
+- Se define `GENYMOTION_PRICE_PER_MINUTE_CENTS` en céntimos por minuto.
+- El uso pagado sigue deshabilitado por defecto; solo se habilita con `RUNTIME_PAID_USAGE_ENABLED=true`.
+- Existe un presupuesto mensual positivo en `RUNTIME_MONTHLY_BUDGET_CENTS`.
+- La reserva respeta cinco minutos máximos por sesión, una sesión concurrente y treinta minutos mensuales.
+- El historial del propietario puede leerse y contabilizarse sin registros malformados ni truncamiento.
+
+La política calcula el coste en servidor y falla de forma cerrada cuando no puede verificar el precio, el presupuesto o el historial. El navegador no proporciona precio, gasto acumulado ni recuento de sesiones.
+
+**Estado:** helper y wrapper de acciones con pruebas unitarias implementados. El wrapper calcula la reserva de uso desde el historial ligado al propietario; sin configuración de proveedor bloquea la restauración. A fecha de esta revisión, la lista de secretos de la app de pruebas está vacía. Antes de escribir el adaptador servidor que lee secretos hay que configurarlos en Dashboard → Secrets. No guardar secretos en Git, en variables `VITE_*` ni en el navegador.
+
+Variables que el futuro adaptador necesita:
+
+- `GENYMOTION_API_TOKEN`
+- `GENYMOTION_BACKUP_RUNNER_URL` (URL HTTPS pública del túnel hacia el runner)
+- `GENYMOTION_BACKUP_RUNNER_TOKEN` (mínimo 32 caracteres, debe coincidir con `APPHUB_RUNNER_TOKEN` en el equipo)
+- `GENYMOTION_PRICE_PER_MINUTE_CENTS`
+- `RUNTIME_MONTHLY_BUDGET_CENTS`
+- `RUNTIME_PAID_USAGE_ENABLED` (mantener `false` hasta autorizar explícitamente el gasto)
+
+No se inicia ninguna VM durante configuración o pruebas unitarias.

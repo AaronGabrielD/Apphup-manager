@@ -35,6 +35,19 @@ test("scopes every backup and session lookup to the authenticated owner", async 
   assert.equal((await stores.sessionStore.get("s1")).id, "s1");
   assert.equal(await stores.sessionStore.get("s2"), null);
   assert.deepEqual(backups.calls[0], ["filter", { id: "b1", owner_id: "u1" }, null, 1, 0]);
+  assert.deepEqual(await stores.sessionStore.listRecent(501), [
+    { id: "s1", owner_id: "u1", application_id: "a1" },
+  ]);
+  assert.deepEqual(sessions.calls.at(-1), [
+    "filter",
+    { owner_id: "u1" },
+    "-created_date",
+    501,
+    0,
+  ]);
+  await assert.rejects(() => stores.sessionStore.listRecent(1001), {
+    code: "INVALID_RUNTIME_STORE_INPUT",
+  });
 });
 
 test("forces owner_id on creates and rejects cross-owner creation", async () => {

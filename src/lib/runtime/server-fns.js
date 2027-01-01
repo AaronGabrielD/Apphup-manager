@@ -42,6 +42,24 @@ function toBackupSummary(record) {
   };
 }
 
+function toRuntimeSessionSummary(record) {
+  return {
+    id: record.id,
+    application_id: record.application_id,
+    version_id: record.version_id || "",
+    version_number: record.version_number || "",
+    package_name: record.package_name || "",
+    provider: record.provider || "",
+    state: record.state || "unknown",
+    reserved_minutes: Number.isFinite(record.reserved_minutes) ? record.reserved_minutes : 0,
+    started_at: record.started_at || "",
+    ended_at: record.ended_at || "",
+    failure_code: record.failure_code || "",
+    last_provider_state: record.last_provider_state || "",
+    created_at: record.created_at || record.created_date || "",
+  };
+}
+
 /** Lists only the authenticated owner’s Android snapshots for one app. */
 export const listAndroidRuntimeBackups = createServerFn({ method: "GET" })
   .middleware([requireUser])
@@ -56,6 +74,23 @@ export const listAndroidRuntimeBackups = createServerFn({ method: "GET" })
       0,
     );
     return records.map(toBackupSummary);
+  });
+
+/** Lists only the authenticated owner's Android sessions for one app. */
+export const listAndroidRuntimeSessions = createServerFn({ method: "GET" })
+  .middleware([requireUser])
+  .validator(applicationIdSchema)
+  .handler(async ({ data, context }) => {
+    const base44 = context.getBase44();
+    await requireOwnedApplication(base44, context.user.id, data.applicationId);
+    const records = await base44.asServiceRole.entities.AndroidRuntimeSession.filter(
+      { owner_id: context.user.id, application_id: data.applicationId },
+      "-created_date",
+      50,
+      0,
+    );
+    // Do not send provider_session_id or provider credentials to the browser.
+    return records.map(toRuntimeSessionSummary);
   });
 
 /**
