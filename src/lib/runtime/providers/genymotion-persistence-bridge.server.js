@@ -32,6 +32,10 @@ export function createGenymotionPersistenceBridge({
     client,
     providerTimeouts,
     snapshotAdapter,
+    installer: ({ providerSessionId, packageName, signedApkUrl }) =>
+      runnerClient.installApk({ instanceUuid: providerSessionId, packageName, signedApkUrl }),
+    launcher: ({ providerSessionId, packageName }) =>
+      runnerClient.launchApp({ instanceUuid: providerSessionId, packageName }),
   });
 
   return Object.freeze({

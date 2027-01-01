@@ -85,10 +85,18 @@ test("delegates install and launch only to explicitly configured bridges", async
     launcher: async (args) => { bridgeCalls.push(["launch", args]); return { launched: true }; },
   });
 
-  await provider.installApk({ providerSessionId: INSTANCE_UUID, file: "apk-handle" });
+  await provider.installApk({
+    providerSessionId: INSTANCE_UUID,
+    packageName: "com.example.demo",
+    signedApkUrl: "https://files.base44.com/private/app.apk?signature=temporary",
+  });
   await provider.launchApp({ providerSessionId: INSTANCE_UUID, packageName: "com.example.demo" });
   assert.equal(bridgeCalls.length, 2);
-  assert.deepEqual(bridgeCalls[0][1], { providerSessionId: INSTANCE_UUID, file: "apk-handle" });
+  assert.deepEqual(bridgeCalls[0][1], {
+    providerSessionId: INSTANCE_UUID,
+    packageName: "com.example.demo",
+    signedApkUrl: "https://files.base44.com/private/app.apk?signature=temporary",
+  });
 });
 
 test("does not advertise snapshot capability without the external CLI adapter", () => {

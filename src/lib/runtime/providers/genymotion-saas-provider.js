@@ -75,15 +75,15 @@ export function createGenymotionSaasProvider({
       return client.getPlayerConnection(providerSessionId);
     },
 
-    async installApk({ providerSessionId, file }) {
+    async installApk({ providerSessionId, packageName, signedApkUrl }) {
       if (typeof installer !== "function") {
         const error = new Error(
-          "APK installation must be performed through the Genymotion Web Player upload widget or a configured device bridge.",
+          "APK installation requires the configured secure Genymotion ADB runner.",
         );
         error.code = "INSTALL_REQUIRES_DEVICE_BRIDGE";
         throw error;
       }
-      return installer({ providerSessionId, file });
+      return installer({ providerSessionId, packageName, signedApkUrl });
     },
 
     async launchApp({ providerSessionId, packageName }) {

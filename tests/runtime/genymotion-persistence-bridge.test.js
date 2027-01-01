@@ -19,6 +19,16 @@ test("composes the REST provider, HTTPS runner and CLI snapshot adapter", async 
           instance_uuid: UUID, recipe_name: "AppHub backup", osimage_name: "AppHub image", exit_code: 0,
         } }), { status: 200, headers: { "content-type": "application/json" } });
       }
+      if (url.endsWith("/v1/instances/install-apk")) {
+        return new Response(JSON.stringify({ installed: true, packageName: "com.example.demo", apkSizeBytes: 1234 }), {
+          status: 200, headers: { "content-type": "application/json" },
+        });
+      }
+      if (url.endsWith("/v1/instances/launch-app")) {
+        return new Response(JSON.stringify({ launched: true, packageName: "com.example.demo" }), {
+          status: 200, headers: { "content-type": "application/json" },
+        });
+      }
       if (url.includes("/v3/recipes/")) {
         return new Response(JSON.stringify({ results: [{
           uuid: "b9cf7b2c-4d11-4777-97c7-29d3b5c68d59", name: "AppHub backup",
@@ -38,6 +48,20 @@ test("composes the REST provider, HTTPS runner and CLI snapshot adapter", async 
   assert.equal(calls[0].url, "https://runner.example.net/v1/instances/saveas");
   assert.equal(calls[1].url.includes("/v3/recipes/"), true);
   assert.equal(calls[1].init.headers["x-api-token"], "genymotion-api-token");
+
+  const installed = await bridge.provider.installApk({
+    providerSessionId: UUID,
+    packageName: "com.example.demo",
+    signedApkUrl: "https://files.base44.com/private/app.apk?signature=temporary",
+  });
+  const launched = await bridge.provider.launchApp({
+    providerSessionId: UUID,
+    packageName: "com.example.demo",
+  });
+  assert.equal(installed.installed, true);
+  assert.equal(launched.launched, true);
+  assert.equal(calls[2].url, "https://runner.example.net/v1/instances/install-apk");
+  assert.equal(calls[3].url, "https://runner.example.net/v1/instances/launch-app");
 });
 
 test("rejects missing bridge credentials and explicit provider timeouts", () => {

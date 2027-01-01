@@ -55,3 +55,81 @@ test("maps unavailable runner and non-success HTTP status to safe codes", async 
   });
   await assert.rejects(() => unauthorized.execute({ command: "gmsaas", args: ARGS }), { code: "BACKUP_RUNNER_UNAUTHORIZED" });
 });
+
+test("requests private APK installation and verifies the runner result", async () => {
+  let request;
+  const client = createGenymotionBackupRunnerClient({
+    url: "https://owner-runner.example.net",
+    token: TOKEN,
+    fetchImpl: async (url, init) => {
+      request = { url, init };
+      return new Response(JSON.stringify({
+        installed: true,
+        packageName: "com.example.demo",
+        apkSizeBytes: 12345,
+      }), { status: 200, headers: { "content-type": "application/json" } });
+    },
+  });
+  const result = await client.installApk({
+    instanceUuid: UUID,
+    packageName: "com.example.demo",
+    signedApkUrl: "https://files.base44.com/private/apk?signature=short-lived",
+  });
+  assert.equal(request.url, "https://owner-runner.example.net/v1/instances/install-apk");
+  assert.equal(request.init.headers.authorization, "Bearer " + TOKEN);
+  assert.deepEqual(JSON.parse(request.init.body), {
+    instanceUuid: UUID,
+    packageName: "com.example.demo",
+    signedApkUrl: "https://files.base44.com/private/apk?signature=short-lived",
+  });
+  assert.equal(result.installed, true);
+  assert.equal(result.apkSizeBytes, 12345);
+});
+
+test("requests application launch only for a validated instance and package", async () => {
+  let request;
+  const client = createGenymotionBackupRunnerClient({
+    url: "https://owner-runner.example.net",
+    token: TOKEN,
+    fetchImpl: async (url, init) => {
+      request = { url, init };
+      return new Response(JSON.stringify({ launched: true, packageName: "com.example.demo" }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    },
+  });
+  const result = await client.launchApp({ instanceUuid: UUID, packageName: "com.example.demo" });
+  assert.equal(request.url, "https://owner-runner.example.net/v1/instances/launch-app");
+  assert.deepEqual(JSON.parse(request.init.body), { instanceUuid: UUID, packageName: "com.example.demo" });
+  assert.deepEqual(result, { launched: true, packageName: "com.example.demo" });
+});
+
+test("rejects invalid signed APK URLs and unsafe package names before any request", async () => {
+  let invoked = false;
+  const client = createGenymotionBackupRunnerClient({
+    url: "https://owner-runner.example.net",
+    token: TOKEN,
+    fetchImpl: async () => { invoked = true; throw new Error("must not run"); },
+  });
+  await assert.rejects(() => client.installApk({
+    instanceUuid: UUID, packageName: "com.example.demo", signedApkUrl: "http://files.base44.com/apk",
+  }), { code: "INVALID_APK_DOWNLOAD_URL" });
+  await assert.rejects(() => client.launchApp({
+    instanceUuid: UUID, packageName: "com.example.demo && whoami",
+  }), { code: "INVALID_BACKUP_RUNNER_COMMAND" });
+  assert.equal(invoked, false);
+});
+
+test("maps APK host allowlist errors to a stable safe code", async () => {
+  const client = createGenymotionBackupRunnerClient({
+    url: "https://owner-runner.example.net",
+    token: TOKEN,
+    fetchImpl: async () => new Response(JSON.stringify({ error: "APK_DOWNLOAD_HOSTS_NOT_CONFIGURED" }), {
+      status: 503, headers: { "content-type": "application/json" },
+    }),
+  });
+  await assert.rejects(() => client.installApk({
+    instanceUuid: UUID, packageName: "com.example.demo", signedApkUrl: "https://files.base44.com/apk",
+  }), { code: "APK_DOWNLOAD_HOSTS_NOT_CONFIGURED" });
+});
